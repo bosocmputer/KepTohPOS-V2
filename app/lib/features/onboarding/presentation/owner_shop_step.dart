@@ -1,9 +1,51 @@
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/widgets/widgets.dart';
+import 'package:app/domain/business_type.dart';
 import 'package:app/features/onboarding/data/device_session.dart';
 import 'package:app/features/onboarding/presentation/onboarding_shell.dart';
 import 'package:app/features/onboarding/presentation/owner_pin_setup.dart';
 import 'package:flutter/material.dart';
+
+class _BusinessModeOption {
+  const new({
+    required this.type,
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
+
+  final BusinessType type;
+  final String icon;
+  final String title;
+  final String description;
+}
+
+const List<_BusinessModeOption> _kOnboardingModes = <_BusinessModeOption>[
+  _BusinessModeOption(
+    type: BusinessType.drinkStall,
+    icon: 'coffee',
+    title: 'ร้านน้ำ / คาเฟ่ข้างทาง',
+    description: 'ขายด่วน + ความหวาน/ท็อปปิ้ง + คิวชง',
+  ),
+  _BusinessModeOption(
+    type: BusinessType.generalPos,
+    icon: 'pos',
+    title: 'ร้าน POS ทั่วไป',
+    description: 'ตามสั่ง / คาเฟ่ / ค้าปลีกเล็ก',
+  ),
+  _BusinessModeOption(
+    type: BusinessType.buffetClassic,
+    icon: 'buffet',
+    title: 'บุฟเฟต์ / หมูกระทะคิดเป็นหัว',
+    description: 'เปิดโต๊ะ นับหัว เลือกแพ็กเกจ คิดเงินตามโต๊ะ',
+  ),
+  _BusinessModeOption(
+    type: BusinessType.buffetQr,
+    icon: 'qr',
+    title: 'บุฟเฟต์สั่งผ่าน QR',
+    description: 'เปิดโต๊ะปกติได้ทันที · โหมดสแกน QR อัปเดตใน Phase B',
+  ),
+];
 
 /// After the owner signs in: use an existing shop or create the first one.
 class OwnerShopStep extends StatefulWidget {
@@ -20,6 +62,8 @@ class _OwnerShopStepState extends State<OwnerShopStep> {
   late final Future<List<OwnedShop>> _shops = widget.session.ownerShops();
   String _shopName = '';
   String _ownerName = '';
+  BusinessType _businessType = BusinessType.buffetClassic;
+  bool _seedTemplate = true;
   bool _settingPin = false;
   String _error = '';
   bool _busy = false;
@@ -44,41 +88,152 @@ class _OwnerShopStepState extends State<OwnerShopStep> {
     }
   }
 
-  Widget _createForm() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Field(
-        label: 'ชื่อร้าน',
-        child: AppTextInput(
-          key: const ValueKey('shop-name-input'),
-          value: _shopName,
-          onChanged: (v) => setState(() => _shopName = v),
+  Widget _modeCard(BuildContext context, _BusinessModeOption opt) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    final selected = _businessType == opt.type;
+    final radius = BorderRadius.circular(AppDimensions.radiusMd);
+
+    return Material(
+      color: selected ? t.primarySoft : t.surface,
+      borderRadius: radius,
+      child: InkWell(
+        key: ValueKey('onboarding-mode-${opt.type.code}'),
+        onTap: _busy ? null : () => setState(() => _businessType = opt.type),
+        borderRadius: radius,
+        child: Container(
+          padding: const EdgeInsets.all(AppDimensions.space3),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(
+              color: selected ? t.primary : t.line,
+              width: selected
+                  ? AppDimensions.borderThick
+                  : AppDimensions.borderThin,
+            ),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: AppDimensions.avatarSm / 2 + 4,
+                backgroundColor: selected ? t.primary : t.surface2,
+                child: AppIcon(
+                  opt.icon,
+                  size: AppDimensions.iconSm,
+                  color: selected ? t.onPrimary : t.muted,
+                ),
+              ),
+              const SizedBox(width: AppDimensions.space3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      opt.title,
+                      style: tt.titleSmall?.copyWith(
+                        color: selected ? t.primaryInk : t.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.spaceHalf),
+                    Text(
+                      opt.description,
+                      style: tt.bodySmall?.copyWith(color: t.muted),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected) ...[
+                const SizedBox(width: AppDimensions.space2),
+                const Pill(tone: PillTone.orange, child: Text('เลือกอยู่')),
+              ],
+            ],
+          ),
         ),
       ),
-      const SizedBox(height: AppDimensions.space3),
-      Field(
-        label: 'ชื่อเจ้าของร้าน',
-        child: AppTextInput(
-          key: const ValueKey('owner-name-input'),
-          value: _ownerName,
-          onChanged: (v) => setState(() => _ownerName = v),
+    );
+  }
+
+  Widget _createForm(BuildContext context) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Field(
+          label: 'ชื่อร้าน',
+          child: AppTextInput(
+            key: const ValueKey('shop-name-input'),
+            value: _shopName,
+            onChanged: (v) => setState(() => _shopName = v),
+          ),
         ),
-      ),
-      const SizedBox(height: AppDimensions.space4),
-      Btn(
-        key: const ValueKey('shop-next-btn'),
-        label: 'ถัดไป: ตั้ง PIN',
-        kind: BtnKind.primary,
-        block: true,
-        disabled: _busy || !_canContinue,
-        onPressed: () => setState(() {
-          _settingPin = true;
-          _error = '';
-        }),
-      ),
-    ],
-  );
+        const SizedBox(height: AppDimensions.space3),
+        Field(
+          label: 'ชื่อเจ้าของร้าน',
+          child: AppTextInput(
+            key: const ValueKey('owner-name-input'),
+            value: _ownerName,
+            onChanged: (v) => setState(() => _ownerName = v),
+          ),
+        ),
+        const SizedBox(height: AppDimensions.space4),
+        Text(
+          'รูปแบบร้านค้า',
+          style: tt.labelLarge?.copyWith(
+            color: t.ink,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: AppDimensions.space2),
+        for (var i = 0; i < _kOnboardingModes.length; i++) ...[
+          if (i > 0) const SizedBox(height: AppDimensions.space2),
+          _modeCard(context, _kOnboardingModes[i]),
+        ],
+        const SizedBox(height: AppDimensions.space3),
+        InkWell(
+          borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+          onTap: _busy
+              ? null
+              : () => setState(() => _seedTemplate = !_seedTemplate),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppDimensions.space1),
+            child: Row(
+              children: [
+                Checkbox(
+                  key: const ValueKey('onboarding-seed-template-checkbox'),
+                  value: _seedTemplate,
+                  onChanged: _busy
+                      ? null
+                      : (v) => setState(() => _seedTemplate = v ?? true),
+                ),
+                Expanded(
+                  child: Text(
+                    'สร้างเมนูตัวอย่างพร้อมขายทันที (ลบออกได้ใน 1 คลิก)',
+                    style: tt.bodySmall?.copyWith(color: t.ink),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppDimensions.space4),
+        Btn(
+          key: const ValueKey('shop-next-btn'),
+          label: 'ถัดไป: ตั้ง PIN',
+          kind: BtnKind.primary,
+          block: true,
+          disabled: _busy || !_canContinue,
+          onPressed: () => setState(() {
+            _settingPin = true;
+            _error = '';
+          }),
+        ),
+      ],
+    );
+  }
 
   Widget _pinStep() => OwnerPinSetup(
     busy: _busy,
@@ -90,6 +245,8 @@ class _OwnerShopStepState extends State<OwnerShopStep> {
         shopName: _shopName.trim(),
         ownerName: _ownerName.trim(),
         pin: pin,
+        businessType: _businessType,
+        seedTemplate: _seedTemplate,
       ),
     ),
   );
@@ -149,7 +306,7 @@ class _OwnerShopStepState extends State<OwnerShopStep> {
                     'ใช้เวลาไม่ถึง 1 นาที เมนูและโต๊ะตั้งค่าต่อได้ภายหลัง',
               ),
               _noShopHint(context),
-              _createForm(),
+              _createForm(context),
             ] else ...[
               const OnboardingHeader(
                 title: 'เลือกร้านสำหรับเครื่องนี้',

@@ -1,5 +1,6 @@
 import 'package:app/core/data/supabase/network_activity.dart';
 import 'package:app/core/data/supabase/supabase_pos_repository.dart';
+import 'package:app/domain/business_type.dart';
 import 'package:app/features/onboarding/data/captcha.dart';
 import 'package:app/features/onboarding/data/device_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -229,12 +230,16 @@ class DeviceSession {
     required String shopName,
     required String ownerName,
     required String pin,
+    BusinessType businessType = BusinessType.buffetClassic,
+    bool seedTemplate = true,
   }) => NetworkActivity.instance.hold(() async {
     final shopId = await owner.rpc<String>(
       'create_organization_with_shop',
       params: <String, dynamic>{
         'p_org_name': shopName,
         'p_shop_name': shopName,
+        'p_business_type': businessType.code,
+        'p_seed_template': seedTemplate,
       },
     );
     final staff = await owner

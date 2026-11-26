@@ -19,6 +19,7 @@
   "weeklyCountDow": 1,
   "dayCutoffMinutes": 300,
   "rounding": "down",
+  "setupGuideDismissed": true,
   "bankAccounts": [
     {
       "id": "ba1",

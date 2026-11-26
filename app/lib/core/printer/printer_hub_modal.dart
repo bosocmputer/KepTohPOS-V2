@@ -78,6 +78,29 @@ Future<void> printTableSummaryWithHub(
   );
 }
 
+/// Prints a barista/kitchen queue ticket (`ใบคิวชง`) through
+/// [PrinterHub.instance], prompting with [showPrinterHubModal] first if no
+/// transport is connected yet.
+Future<void> printQueueTicketWithHub(
+  BuildContext context, {
+  required ShopConfig shop,
+  required BillRecord bill,
+}) async {
+  final hub = PrinterHub.instance;
+  if (!hub.isReadyToPrint) {
+    await showPrinterHubModal(context, shop: shop);
+    if (!context.mounted || !hub.isReadyToPrint) return;
+  }
+  final ok = await hub.printQueueTicket(shop, bill);
+  if (!context.mounted) return;
+  showAppToast(
+    context,
+    ok
+        ? 'พิมพ์ใบคิวชงเรียบร้อย'
+        : (hub.errorMessage ?? 'พิมพ์ไม่สำเร็จ กรุณาตรวจสอบเครื่องพิมพ์'),
+  );
+}
+
 /// Reusable Printer Hub configuration body used in both [PrinterHubModal] and
 /// the `/setup` printer panel.
 class PrinterHubBody extends StatelessWidget {

@@ -31,6 +31,9 @@ SlipCanvas _bill(
     ..header(s, lg, b.taxLines(s, replacesNo: r))
     ..div()
     ..txt('$doc$copyTag', 23, 3);
+  if (b.queueNo != null) {
+    c.banner('คิว #${padInt(b.queueNo!)}', 'ขายหน้าร้าน');
+  }
   if (b.isFullInvoice) {
     final tid = b.buyerTaxId ?? '';
     final br = branchLabel(b.buyerBranch ?? '00000');
@@ -40,14 +43,20 @@ SlipCanvas _bill(
       ..txt(tid.isNotEmpty ? 'เลขประจำตัวผู้เสียภาษี: $tid ($br)' : '');
   }
   final svc = 'ค่าบริการ (${fmtQ(s.servicePct)}%)';
+  final isCounterSale =
+      b.heads.a + b.heads.c + b.heads.f == 0 && b.tableId == '-';
   c
-    ..row('เลขที่ ${b.no}', 'โต๊ะ ${b.tableName}')
-    ..row('${thDate(d)} · ${thTime(b.at)} น.', 'แคชเชียร์: ${b.staffName}', 19)
-    ..meta((s, b.heads, b.eatUntil, b.timeLimitMin, 'ลูกค้า', ''))
+    ..row('เลขที่ ${b.no}', isCounterSale ? b.tableName : 'โต๊ะ ${b.tableName}')
+    ..row('${thDate(d)} · ${thTime(b.at)} น.', 'แคชเชียร์: ${b.staffName}', 19);
+  if (!isCounterSale) {
+    c.meta((s, b.heads, b.eatUntil, b.timeLimitMin, 'ลูกค้า', ''));
+  }
+  c
     ..div()
     ..items(b.lines)
     ..div()
     ..row('ยอดรวม', bahtSmart(b.subtotal));
+  if (b.discount > 0) c.row('ส่วนลด', '-${bahtSmart(b.discount)}');
   if (b.service > 0) c.row(svc, baht(b.service, 2));
   final vm = b.vatMode ?? s.vatMode;
   final vRate = b.vatRate ?? s.vatRate;
@@ -148,6 +157,36 @@ Future<Uint8List> renderTableSummaryEscPos({
             ..row(netL, bahtSmart(s.total), 25, 3))
           .out();
     });
+
+Future<Uint8List> renderQueueTicketEscPos({
+  required ShopConfig shop,
+  required BillRecord bill,
+  required PaperWidth paperWidth,
+}) {
+  final c = SlipCanvas(paperWidth);
+  if (bill.queueNo != null) {
+    c.banner('คิว #${padInt(bill.queueNo!)}', 'ใบคิวชง / ออเดอร์');
+  } else {
+    c.banner('ใบคิวชง / ออเดอร์');
+  }
+  c
+    ..row('#${bill.no}', '${thTime(bill.at)} น.', 19, 2)
+    ..div();
+  for (final l in bill.lines) {
+    c.txt('${l.qty}x ${l.name}', 25, 1);
+    for (final m in l.modifiers) {
+      final line = m.groupName.isNotEmpty
+          ? '• ${m.groupName}: ${m.optionName}'
+          : '• ${m.optionName}';
+      c.txt(line, 20);
+    }
+  }
+  final shopName = shop.name.isNotEmpty ? shop.name : 'เก็บโต๊ะ POS';
+  return (c
+        ..div()
+        ..txt(shopName, 19, 2))
+      .out();
+}
 
 Future<Uint8List> renderTestPrintEscPos({
   required ShopConfig shop,

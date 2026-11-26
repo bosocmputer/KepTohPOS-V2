@@ -7,11 +7,13 @@ import 'package:app/features/setup/presentation/widgets/setup_catalog_panels.dar
 import 'package:app/features/setup/presentation/widgets/setup_costing_demo_panels.dart';
 import 'package:app/features/setup/presentation/widgets/setup_crud_modals.dart';
 import 'package:app/features/setup/presentation/widgets/setup_devices_panel.dart';
+import 'package:app/features/setup/presentation/widgets/setup_mode_switcher_card.dart';
 import 'package:app/features/setup/presentation/widgets/setup_nav_sidebar.dart';
 import 'package:app/features/setup/presentation/widgets/setup_owner_login_banner.dart';
 import 'package:app/features/setup/presentation/widgets/setup_shop_costing_panels.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 export 'package:app/features/setup/presentation/widgets/setup_nav_sidebar.dart'
     show SetupThemeSection;
@@ -23,6 +25,8 @@ class SetupPage extends StatefulWidget {
     this.initialTab = 'shop',
     this.staffRole = 'owner',
     this.currentStaffId,
+    this.onGoShift,
+    this.onGoTables,
     super.key,
   });
 
@@ -30,6 +34,8 @@ class SetupPage extends StatefulWidget {
   final String initialTab;
   final String staffRole;
   final String? currentStaffId;
+  final VoidCallback? onGoShift;
+  final VoidCallback? onGoTables;
 
   @override
   State<SetupPage> createState() => _SetupPageState();
@@ -40,6 +46,9 @@ class _SetupPageState extends State<SetupPage> {
   (String section, String id, String name)? _deleting;
   bool? _jsonModalIsImport;
   String? _demoConfirmKind;
+  (BusinessType next, bool useTables)? _pendingModeSwitch;
+  bool _seedOnModeSwitch = false;
+  bool _confirmClearSamples = false;
 
   SetupCubit? _maybeCubit(BuildContext context) {
     try {
@@ -55,6 +64,78 @@ class _SetupPageState extends State<SetupPage> {
       child: Center(child: child),
     ),
   );
+
+  Widget _buildModeSwitchConfirm(BuildContext context, SetupCubit cubit) {
+    final (next, useTables) = _pendingModeSwitch!;
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    return Confirm(
+      key: const ValueKey('setup-mode-switch-confirm'),
+      title: 'เปลี่ยนรูปแบบร้านเป็น "${next.label}"?',
+      text:
+          'ข้อมูลเมนู โต๊ะ และบิลเดิมทั้งหมดจะไม่ถูกลบ '
+          'ระบบจะปรับหน้าขายและเมนูนำทางให้เหมาะกับรูปแบบที่เลือก',
+      yesLabel: 'ยืนยันเปลี่ยนโหมด',
+      yesKey: const ValueKey('setup-mode-confirm-yes-btn'),
+      onNo: () => setState(() => _pendingModeSwitch = null),
+      onYes: () async {
+        final seed = _seedOnModeSwitch;
+        setState(() => _pendingModeSwitch = null);
+        await cubit.updateShopBusinessType(
+          businessType: next,
+          generalPosUseTables: useTables,
+          seedTemplate: seed,
+        );
+      },
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+        onTap: () => setState(() => _seedOnModeSwitch = !_seedOnModeSwitch),
+        child: Row(
+          children: [
+            Checkbox(
+              key: const ValueKey('setup-mode-seed-checkbox'),
+              value: _seedOnModeSwitch,
+              onChanged: (v) => setState(() => _seedOnModeSwitch = v ?? false),
+            ),
+            Expanded(
+              child: Text(
+                'เพิ่มเมนู/ข้อมูลตัวอย่างของโหมดใหม่ด้วย',
+                style: tt.bodySmall?.copyWith(color: t.ink),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildClearSamplesConfirm(SetupCubit cubit) {
+    final s = cubit.state.posState;
+    final pkg = s.packages.where((p) => p.isSample).length;
+    final ad = s.addons.where((a) => a.isSample).length;
+    final tb = s.tables.where((t) => t.isSample).length;
+    final parts = <String>[
+      if (pkg > 0) 'แพ็กเกจ $pkg รายการ',
+      if (ad > 0) 'เมนู/สินค้า $ad รายการ',
+      if (tb > 0) 'โต๊ะ $tb โต๊ะ',
+    ];
+    final summary = parts.isEmpty ? 'ข้อมูลตัวอย่างทั้งหมด' : parts.join(', ');
+    return Confirm(
+      key: const ValueKey('setup-clear-sample-confirm'),
+      title: 'ล้างข้อมูลตัวอย่างทั้งหมด?',
+      text:
+          'ระบบจะลบเฉพาะรายการตัวอย่าง ($summary) '
+          'โดยไม่กระทบรายการที่คุณสร้างเองและประวัติบิลขายทั้งหมด',
+      yesLabel: 'ล้างข้อมูลตัวอย่าง',
+      yesKey: const ValueKey('setup-clear-sample-confirm-yes-btn'),
+      danger: true,
+      onNo: () => setState(() => _confirmClearSamples = false),
+      onYes: () async {
+        setState(() => _confirmClearSamples = false);
+        await cubit.clearSampleData();
+      },
+    );
+  }
 
   Widget _buildDemoConfirm(SetupCubit cubit) {
     final kind = _demoConfirmKind!;
@@ -130,11 +211,33 @@ class _SetupPageState extends State<SetupPage> {
       final s = state.posState;
 
       final detail = switch (state.activeTab) {
-        'shop' => SetupShopPanel(
-          shop: s.shop,
-          isSaving: state.isSaving,
-          canEditVat: widget.staffRole == 'owner',
-          onSave: cubit.saveShop,
+        'shop' => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SetupModeSwitcherCard(
+              posState: s,
+              isSaving: state.isSaving,
+              onRequestSwitchMode: (next, {required useTables}) => setState(() {
+                _pendingModeSwitch = (next, useTables);
+                _seedOnModeSwitch = false;
+              }),
+              onRequestClearSamples: () =>
+                  setState(() => _confirmClearSamples = true),
+              onGoShift:
+                  widget.onGoShift ??
+                  () => GoRouter.maybeOf(context)?.go('/shift'),
+              onGoTables:
+                  widget.onGoTables ??
+                  () => GoRouter.maybeOf(context)?.go('/tables'),
+            ),
+            const SizedBox(height: AppDimensions.space4),
+            SetupShopPanel(
+              shop: s.shop,
+              isSaving: state.isSaving,
+              canEditVat: widget.staffRole == 'owner',
+              onSave: cubit.saveShop,
+            ),
+          ],
         ),
         'printer' => SetupPrinterPanel(shop: s.shop),
         'costing' => SetupCostingPanel(
@@ -259,6 +362,10 @@ class _SetupPageState extends State<SetupPage> {
             ),
           if (_demoConfirmKind != null)
             _overlay(context, _buildDemoConfirm(cubit)),
+          if (_pendingModeSwitch != null)
+            _overlay(context, _buildModeSwitchConfirm(context, cubit)),
+          if (_confirmClearSamples)
+            _overlay(context, _buildClearSamplesConfirm(cubit)),
         ],
       );
     },

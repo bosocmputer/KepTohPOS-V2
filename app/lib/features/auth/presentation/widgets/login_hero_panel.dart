@@ -37,7 +37,7 @@ class LoginHeroPanel extends StatelessWidget {
         const BrandLogoName(),
         if (useSpacer) const Spacer() else const SizedBox(height: 20),
         Text(
-          'วันนี้ขายบุฟเฟต์\nได้กำไรหรือขาดทุน?',
+          'วันนี้ร้านคุณ\nได้กำไรหรือขาดทุน?',
           style: textTheme.displayLarge?.copyWith(
             color: tokens.onPrimary,
             height: 1.25,
@@ -45,7 +45,8 @@ class LoginHeroPanel extends StatelessWidget {
         ),
         const SizedBox(height: AppDimensions.space2),
         Text(
-          'ระบบขายหน้าร้าน คุมสต็อกวัตถุดิบ และคำนวณกำไรรายวัน',
+          'ระบบขายหน้าร้านสำหรับร้านอาหาร บุฟเฟต์ และร้านน้ำ '
+          'คุมสต็อกและคำนวณกำไรรายวัน',
           style: textTheme.bodyMedium?.copyWith(
             color: tokens.onPrimary.withValues(alpha: 0.9),
           ),

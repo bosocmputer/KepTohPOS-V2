@@ -21,6 +21,7 @@ export 'package:app/core/widgets/pin_checking_hint.dart';
 export 'package:app/core/widgets/pin_dots.dart';
 export 'package:app/core/widgets/product_card.dart';
 export 'package:app/core/widgets/seg.dart';
+export 'package:app/core/widgets/setup_guide_card.dart';
 export 'package:app/core/widgets/stat.dart';
 export 'package:app/core/widgets/stepper.dart';
 export 'package:app/core/widgets/sync_status_banner.dart';

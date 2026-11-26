@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/domain/domain.dart';
+import 'package:app/domain/pos_command_exception.dart';
 import 'package:app/features/setup/presentation/cubit/setup_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -91,6 +92,119 @@ class SetupCubit extends Cubit<SetupState> {
   /// Saves profit & costing calculation formulas (`CostingForm`).
   Future<SetupCrudResult> saveCosting(ShopConfig next) =>
       _run(_repository.saveCostingSettings(next));
+
+  /// Switches the shop's POS business mode and optionally seeds template items.
+  Future<bool> updateShopBusinessType({
+    required BusinessType businessType,
+    bool generalPosUseTables = false,
+    bool seedTemplate = false,
+  }) async {
+    emit(
+      state.copyWith(
+        status: SetupStatus.saving,
+        errorMessage: '',
+        guardModalMessage: '',
+      ),
+    );
+    try {
+      await _repository.updateShopBusinessType(
+        businessType: businessType,
+        generalPosUseTables: generalPosUseTables,
+      );
+      if (seedTemplate) {
+        await _repository.seedBusinessTemplate(businessType);
+      }
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.ready,
+            toastMessage: 'เปลี่ยนรูปแบบร้านเรียบร้อย',
+          ),
+        );
+      }
+      return true;
+    } on PosCommandException catch (e) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.error,
+            guardModalMessage: e.message,
+          ),
+        );
+      }
+      return false;
+    } on Object {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.error,
+            guardModalMessage: 'ไม่สามารถเปลี่ยนรูปแบบร้านได้ กรุณาลองใหม่',
+          ),
+        );
+      }
+      return false;
+    }
+  }
+
+  /// Removes sample catalog items (`isSample == true`) without touching bills.
+  Future<bool> clearSampleData() async {
+    emit(
+      state.copyWith(
+        status: SetupStatus.saving,
+        errorMessage: '',
+        guardModalMessage: '',
+      ),
+    );
+    try {
+      final counts = await _repository.clearSampleData();
+      final pkg = counts['packages'] ?? 0;
+      final ad = counts['addons'] ?? 0;
+      final tb = counts['tables'] ?? 0;
+      final parts = <String>[
+        if (pkg > 0) 'แพ็กเกจ $pkg รายการ',
+        if (ad > 0) 'เมนู/สินค้า $ad รายการ',
+        if (tb > 0) 'โต๊ะ $tb โต๊ะ',
+      ];
+      final msg = parts.isEmpty
+          ? 'ล้างข้อมูลตัวอย่างเรียบร้อย'
+          : 'ล้างข้อมูลตัวอย่างเรียบร้อย (${parts.join(', ')})';
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.ready,
+            toastMessage: msg,
+          ),
+        );
+      }
+      return true;
+    } on PosCommandException catch (e) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.error,
+            guardModalMessage: e.message,
+          ),
+        );
+      }
+      return false;
+    } on Object {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.error,
+            guardModalMessage: 'ไม่สามารถล้างข้อมูลตัวอย่างได้ กรุณาลองใหม่',
+          ),
+        );
+      }
+      return false;
+    }
+  }
 
   /// Validates and saves a [PackageItem].
   Future<SetupCrudResult> upsertPackage(PackageItem item) =>

@@ -38,6 +38,30 @@ class SetupCatalogPanel extends StatelessWidget {
     cellBuilder: (_, item) => Text(textOf(item)),
   );
 
+  DataTableCol<T> _nameCol<T>(
+    String label,
+    String Function(T) nameOf,
+    bool Function(T) isSampleOf, {
+    int flex = 3,
+  }) => DataTableCol<T>(
+    key: 'name',
+    label: label,
+    flex: flex,
+    cellBuilder: (_, item) {
+      final name = nameOf(item);
+      if (!isSampleOf(item)) return Text(name);
+      return Wrap(
+        spacing: AppDimensions.space1_5,
+        runSpacing: AppDimensions.space1,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(name),
+          const Pill(tone: PillTone.orange, child: Text('ตัวอย่าง')),
+        ],
+      );
+    },
+  );
+
   Widget _activeSwitchCell({
     required bool active,
     required String onText,
@@ -84,7 +108,7 @@ class SetupCatalogPanel extends StatelessWidget {
         onEdit: (p) => onOpenEditor('packages', p),
         onDelete: (p) => onRequestDelete('packages', p.id, p.name),
         columns: [
-          _col('name', 'ชื่อแพ็กเกจ', (p) => p.name, flex: 3),
+          _nameCol('ชื่อแพ็กเกจ', (p) => p.name, (p) => p.isSample),
           _col('adult', 'ผู้ใหญ่', (p) => baht(p.adultPrice)),
           _col('child', 'เด็ก', (p) => baht(p.childPrice)),
           _col(
@@ -126,7 +150,7 @@ class SetupCatalogPanel extends StatelessWidget {
         onEdit: (a) => onOpenEditor('addons', a),
         onDelete: (a) => onRequestDelete('addons', a.id, a.name),
         columns: [
-          _col('name', 'ชื่อสินค้า', (a) => a.name, flex: 3),
+          _nameCol('ชื่อสินค้า', (a) => a.name, (a) => a.isSample),
           _col('cat', 'หมวด', (a) => a.category),
           _col('price', 'ราคาขาย', (a) => baht(a.price)),
           _col('cost', 'ต้นทุน/หน่วย', (a) => '฿${fmtQ(a.cost / 100)}'),
@@ -227,7 +251,7 @@ class SetupCatalogPanel extends StatelessWidget {
         onEdit: (t) => onOpenEditor('tables', t),
         onDelete: (t) => onRequestDelete('tables', t.id, t.name),
         columns: [
-          _col('name', 'ชื่อโต๊ะ', (t) => t.name),
+          _nameCol('ชื่อโต๊ะ', (t) => t.name, (t) => t.isSample, flex: 2),
           _col('seats', 'จำนวนที่นั่ง', (t) => '${t.seats} ที่นั่ง'),
           _col('zone', 'โซน', (t) => t.zone, flex: 3),
         ],

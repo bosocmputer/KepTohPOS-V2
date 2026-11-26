@@ -252,6 +252,15 @@ class PrinterHub extends ChangeNotifier {
         ),
       );
 
+  /// Prints a barista/kitchen queue ticket (`ใบคิวชง`).
+  Future<bool> printQueueTicket(ShopConfig shop, BillRecord bill) => _sendJob(
+    () => renderQueueTicketEscPos(
+      shop: shop,
+      bill: bill,
+      paperWidth: _settings.paperWidth,
+    ),
+  );
+
   Future<bool> _sendJob(Future<Uint8List> Function() buildBytes) async {
     final wasHardware = _settings.transport != PrinterTransport.network;
     _status = PrinterConnStatus.printing;

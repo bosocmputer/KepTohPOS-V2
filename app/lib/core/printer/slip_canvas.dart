@@ -121,6 +121,17 @@ class SlipCanvas {
   void items(List<OrderLineItem> ls) {
     for (final l in ls) {
       row('${l.name} × ${l.qty}', baht(l.qty * l.price), 21, 2);
+      if (l.modifiers.isNotEmpty) {
+        final parts = <String>[
+          for (final m in l.modifiers)
+            if (m.priceDelta != 0)
+              '${m.optionName} (${m.priceDelta > 0 ? '+' : ''}'
+                  '${bahtSmart(m.priceDelta)})'
+            else
+              m.optionName,
+        ];
+        txt('  + ${parts.join(', ')}', 18);
+      }
     }
   }
 

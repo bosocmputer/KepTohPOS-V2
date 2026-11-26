@@ -7,6 +7,7 @@ import 'package:app/features/tables/presentation/cubit/tables_cubit.dart';
 import 'package:app/features/tables/presentation/widgets/tables_zone_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 export 'package:app/features/tables/presentation/cubit/tables_cubit.dart';
 export 'package:app/features/tables/presentation/widgets/table_card.dart';
@@ -100,6 +101,33 @@ class _TablesPageState extends State<TablesPage> {
                     ),
                     const SizedBox(height: AppDimensions.space3),
                   ],
+                  SetupGuideCard(
+                    posState: state.posState,
+                    onGoShopSetup: () {
+                      final router = GoRouter.maybeOf(context);
+                      if (router != null) {
+                        router.go('/setup');
+                      } else {
+                        widget.onGoSetupTables?.call();
+                      }
+                    },
+                    onGoMenuSetup: () {
+                      final router = GoRouter.maybeOf(context);
+                      if (router != null) {
+                        router.go('/setup');
+                      } else {
+                        widget.onGoSetupTables?.call();
+                      }
+                    },
+                    onOpenShiftOrSell: () {
+                      if (widget.onRequestOpenShift != null) {
+                        widget.onRequestOpenShift!();
+                      } else {
+                        GoRouter.maybeOf(context)?.go('/shift');
+                      }
+                    },
+                    onDismiss: cubit.dismissSetupGuide,
+                  ),
                   StatsGroup(
                     children: [
                       Stat(

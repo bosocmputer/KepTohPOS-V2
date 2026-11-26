@@ -242,6 +242,16 @@ class TablesCubit extends Cubit<TablesState> {
     }
   }
 
+  /// Permanently dismisses the onboarding setup guide for this shop.
+  Future<void> dismissSetupGuide() async {
+    try {
+      await _repository.dismissSetupGuide();
+    } on PosCommandException {
+      // Keep UI resilient if offline/blocked.
+    }
+    refresh();
+  }
+
   @override
   Future<void> close() async {
     await _sub?.cancel();

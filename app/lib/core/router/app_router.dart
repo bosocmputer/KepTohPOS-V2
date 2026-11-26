@@ -10,6 +10,7 @@ import 'package:app/features/auth/presentation/pages/login_page.dart';
 import 'package:app/features/bills/presentation/cubit/bills_cubit.dart';
 import 'package:app/features/bills/presentation/pages/bills_page.dart';
 import 'package:app/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:app/features/pos/presentation/pages/pos_page.dart';
 import 'package:app/features/reports/presentation/pages/reports_page.dart';
 import 'package:app/features/setup/presentation/cubit/setup_cubit.dart';
 import 'package:app/features/setup/presentation/pages/setup_page.dart';
@@ -231,7 +232,10 @@ Widget buildAnalyticsOrPlaceholderBody(
   ShopModeProfile? modeProfile,
 }) {
   if (viewSpec.id == 'pos') {
-    return QuickPosPlaceholderBody(tokens: tokens);
+    return PosPage(
+      onRequestOpenShift: () => context.go('/shift'),
+      onGoSetup: () => context.go('/setup'),
+    );
   }
   if (viewSpec.id == 'stock' && stockCubit != null) return StockPage(staff: me);
   if (viewSpec.id == 'shift' && shiftBloc != null) {
@@ -263,31 +267,6 @@ Widget buildAnalyticsOrPlaceholderBody(
     return SetupPage(staffRole: me.role, currentStaffId: me.id);
   }
   return buildSetupOrPlaceholderBody(viewSpec: viewSpec, tokens: tokens);
-}
-
-/// Clean placeholder body for `/pos` until Step 3 wires the full Quick Counter
-/// POS interface.
-class QuickPosPlaceholderBody extends StatelessWidget {
-  const new({required this.tokens, super.key});
-
-  final AppTokens tokens;
-
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    key: const ValueKey('quick-pos-placeholder'),
-    padding: const EdgeInsets.all(AppDimensions.space6),
-    child: Container(
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        borderRadius: BorderRadius.circular(AppDimensions.r),
-        border: Border.all(color: tokens.line),
-      ),
-      child: const Empty(
-        title: 'ขายหน้าร้าน',
-        text: 'หน้าขายหน้าร้านแบบเร็วพร้อมใช้งานในขั้นถัดไป',
-      ),
-    ),
-  );
 }
 
 /// Builds the fallback placeholder body (including [SetupThemeSection] for
