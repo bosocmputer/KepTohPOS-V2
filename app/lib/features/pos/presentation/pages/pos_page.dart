@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/media/menu_item_image.dart';
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/utils/formatters.dart';
 import 'package:app/core/widgets/widgets.dart';
@@ -73,12 +74,31 @@ class PosPage extends StatelessWidget {
   }
 }
 
-class _PosView extends StatelessWidget {
+class _PosView extends StatefulWidget {
   const new({this.onRequestOpenShift, this.onGoSetup, this.setupGuide});
 
   final VoidCallback? onRequestOpenShift;
   final VoidCallback? onGoSetup;
   final Widget? setupGuide;
+
+  @override
+  State<_PosView> createState() => _PosViewState();
+}
+
+class _PosViewState extends State<_PosView> {
+  late final FocusNode _searchFocus;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchFocus = FocusNode();
+  }
+
+  @override
+  void dispose() {
+    _searchFocus.dispose();
+    super.dispose();
+  }
 
   Future<void> _onTapProduct(
     BuildContext context,
@@ -95,8 +115,35 @@ class _PosView extends StatelessWidget {
     cubit.addItem(addon);
   }
 
+  Future<void> _onSubmitSearch(
+    BuildContext context,
+    QuickPosCubit cubit,
+    QuickPosState state,
+    String raw,
+  ) async {
+    final code = raw.trim();
+    if (code.isEmpty) return;
+    AddonItem? matched;
+    for (final a in state.posState.addons) {
+      if (a.active && a.barcode.trim().isNotEmpty && a.barcode.trim() == code) {
+        matched = a;
+        break;
+      }
+    }
+    if (matched == null) return;
+    cubit.setSearchQuery('');
+    await _onTapProduct(context, cubit, matched);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
+
   Future<void> _openCheckout(BuildContext context, QuickPosCubit cubit) async {
-    await showPosCheckoutModal(context, cubit: cubit, onGoSetup: onGoSetup);
+    await showPosCheckoutModal(
+      context,
+      cubit: cubit,
+      onGoSetup: widget.onGoSetup,
+    );
   }
 
   Future<void> _openMobileCartSheet(
@@ -231,27 +278,27 @@ class _PosView extends StatelessWidget {
     final categories = state.categories;
     final pad = isWide ? AppDimensions.space5 : AppDimensions.space3;
     final guideWidget =
-        setupGuide ??
+        widget.setupGuide ??
         SetupGuideCard(
           posState: state.posState,
           margin: const EdgeInsets.only(bottom: AppDimensions.space3),
           onGoShopSetup: () {
-            if (onGoSetup != null) {
-              onGoSetup!();
+            if (widget.onGoSetup != null) {
+              widget.onGoSetup!();
             } else {
               GoRouter.maybeOf(context)?.go('/setup');
             }
           },
           onGoMenuSetup: () {
-            if (onGoSetup != null) {
-              onGoSetup!();
+            if (widget.onGoSetup != null) {
+              widget.onGoSetup!();
             } else {
               GoRouter.maybeOf(context)?.go('/setup');
             }
           },
           onOpenShiftOrSell: () {
-            if (onRequestOpenShift != null) {
-              onRequestOpenShift!();
+            if (widget.onRequestOpenShift != null) {
+              widget.onRequestOpenShift!();
             } else {
               GoRouter.maybeOf(context)?.go('/shift');
             }
@@ -268,17 +315,23 @@ class _PosView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 guideWidget,
-                if (setupGuide != null)
+                if (widget.setupGuide != null)
                   const SizedBox(height: AppDimensions.space3),
                 if (!state.hasOpenShift) ...[
-                  _ShiftClosedBanner(onRequestOpenShift: onRequestOpenShift),
+                  _ShiftClosedBanner(
+                    onRequestOpenShift: widget.onRequestOpenShift,
+                  ),
                   const SizedBox(height: AppDimensions.space3),
                 ],
                 AppTextInput(
                   key: const ValueKey('pos-search-input'),
                   value: state.searchQuery,
-                  placeholder: 'ค้นหาชื่อสินค้าหรือหมวดหมู่...',
+                  focusNode: _searchFocus,
+                  textInputAction: TextInputAction.search,
+                  placeholder: 'ค้นหาเมนู หรือสแกนบาร์โค้ด...',
                   onChanged: cubit.setSearchQuery,
+                  onSubmitted: (raw) =>
+                      unawaited(_onSubmitSearch(context, cubit, state, raw)),
                 ),
                 const SizedBox(height: AppDimensions.space2_5),
                 SingleChildScrollView(
@@ -328,13 +381,13 @@ class _PosView extends StatelessWidget {
               gridDelegate: isWide
                   ? const SliverGridDelegateWithMaxCrossAxisExtent(
                       maxCrossAxisExtent: 210,
-                      mainAxisExtent: 146,
+                      mainAxisExtent: 164,
                       crossAxisSpacing: AppDimensions.space3,
                       mainAxisSpacing: AppDimensions.space3,
                     )
                   : const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
-                      mainAxisExtent: 146,
+                      mainAxisExtent: 164,
                       crossAxisSpacing: AppDimensions.space2_5,
                       mainAxisSpacing: AppDimensions.space2_5,
                     ),
@@ -476,23 +529,14 @@ class _ProductCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: t.primarySoft,
-                      borderRadius: BorderRadius.circular(
-                        AppDimensions.radiusSm,
-                      ),
-                    ),
-                    child: Center(
-                      child: AppIcon(
-                        AppIcons.forCategory(addon.category),
-                        size: AppDimensions.iconSm,
-                        color: t.primaryInk,
-                      ),
-                    ),
+                  MenuItemImage(
+                    imageUrl: addon.imageUrl,
+                    category: addon.category,
+                    name: addon.name,
+                    size: 52,
+                    borderRadius: AppDimensions.radiusSm,
                   ),
                   const Spacer(),
                   if (addon.isSample)

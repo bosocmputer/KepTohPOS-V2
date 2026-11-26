@@ -41,12 +41,13 @@ mixin SupabasePosSaleCommands on SupabasePosBase, SupabasePosOffline
     DateTime? now,
   }) async {
     final id = newId();
+    final sid = _session(table.id);
     return await runCommand(
       'send_round',
       id,
       <String, dynamic>{
         'p_round_id': id,
-        'p_session_id': _session(table.id),
+        'p_session_id': sid,
         'p_table_id': table.id,
         'p_package_id': packageId,
         'p_timing': timing,
@@ -57,8 +58,17 @@ mixin SupabasePosSaleCommands on SupabasePosBase, SupabasePosOffline
         'p_at': _at(now),
         'p_notes': notes,
       },
-      (s) =>
-          sendRound(s, table, cart, staff, timing, packageId, notes, now: now),
+      (s) => sendRound(
+        s,
+        table,
+        cart,
+        staff,
+        timing,
+        packageId,
+        notes,
+        sessionId: sid,
+        now: now,
+      ),
     );
   }
 
@@ -113,6 +123,10 @@ mixin SupabasePosSaleCommands on SupabasePosBase, SupabasePosOffline
     final totals = effectiveTiming == 'after' && open != null
         ? mergeTotals(tableTotals(open), cart)
         : cart;
+    final qrExtra = open != null
+        ? qrExtraLinesForOpenTable(posState, open, tableId: table.id)
+        : const <OrderLineItem>[];
+    final sid = _session(table.id);
     // This device numbers its own receipts, online or not, so the number a
     // customer sees offline is the one the server keeps.
     final prefix = receiptPrefix;
@@ -122,7 +136,7 @@ mixin SupabasePosSaleCommands on SupabasePosBase, SupabasePosOffline
       billId,
       <String, dynamic>{
         'p_bill_id': billId,
-        'p_session_id': _session(table.id),
+        'p_session_id': sid,
         'p_table_id': table.id,
         'p_package_id': effectivePackage,
         'p_timing': effectiveTiming,
@@ -136,6 +150,7 @@ mixin SupabasePosSaleCommands on SupabasePosBase, SupabasePosOffline
           posState,
           pkg,
           totals,
+          extraLines: qrExtra,
           roundingOverride: rounding,
         ).total,
         'p_at': _at(now),
@@ -159,6 +174,7 @@ mixin SupabasePosSaleCommands on SupabasePosBase, SupabasePosOffline
           bankAccount: bankAccount,
           notes: notes,
           rounding: rounding,
+          sessionId: sid,
           now: now,
         );
         final i = s.sales.indexWhere((b) => b.id == billId);

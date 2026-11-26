@@ -160,23 +160,13 @@ class _SalePageState extends State<SalePage> {
           ),
           extraActions: <Widget>[
             if (state.openTable != null) ...[
-              if (canShowTableQr)
+              if (!useQrSelfOrder)
                 Btn(
-                  key: const ValueKey('topbar-table-qr-btn'),
-                  kind: BtnKind.primary,
-                  icon: 'qr',
-                  label: 'พิมพ์ใบ QR โต๊ะ',
-                  onPressed: () => setState(() {
-                    _showTableQrModal = true;
-                    _showJustOpenedQrPrompt = false;
-                  }),
+                  key: const ValueKey('topbar-pos-slip-btn'),
+                  icon: 'receipt',
+                  label: 'ดูสลิป POS',
+                  onPressed: () => setState(() => _showPosSlipModal = true),
                 ),
-              Btn(
-                key: const ValueKey('topbar-pos-slip-btn'),
-                icon: 'receipt',
-                label: 'ดูสลิป POS',
-                onPressed: () => setState(() => _showPosSlipModal = true),
-              ),
               Btn(
                 key: const ValueKey('topbar-close-table-btn'),
                 kind: BtnKind.danger,

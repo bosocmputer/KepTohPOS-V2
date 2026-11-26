@@ -5,6 +5,7 @@ class OpenTableState {
   new({
     required this.openedAt,
     required this.packageId,
+    this.sessionId,
     this.timing = 'before',
     this.notes = '',
     List<String>? billIds,
@@ -21,6 +22,7 @@ class OpenTableState {
   factory fromJson(Map<String, dynamic> json) => OpenTableState(
     openedAt: json['openedAt'] as String,
     packageId: json['packageId'] as String,
+    sessionId: (json['sessionId'] ?? json['session_id']) as String?,
     timing: (json['timing'] as String?) ?? 'before',
     notes: (json['notes'] as String?) ?? '',
     billIds: ((json['billIds'] as List<dynamic>?) ?? const <dynamic>[])
@@ -45,6 +47,7 @@ class OpenTableState {
 
   final String openedAt;
   final String packageId;
+  final String? sessionId;
   String timing;
   String notes;
   final List<String> billIds;
@@ -56,6 +59,7 @@ class OpenTableState {
   OpenTableState copy() => OpenTableState(
     openedAt: openedAt,
     packageId: packageId,
+    sessionId: sessionId,
     timing: timing,
     notes: notes,
     billIds: List<String>.from(billIds),
@@ -65,9 +69,34 @@ class OpenTableState {
     log: List<TableAdjustment>.from(log),
   );
 
+  OpenTableState copyWith({
+    String? openedAt,
+    String? packageId,
+    String? sessionId,
+    String? timing,
+    String? notes,
+    List<String>? billIds,
+    HeadsCount? heads,
+    List<TableRound>? rounds,
+    List<TableAdjustment>? adjusts,
+    List<TableAdjustment>? log,
+  }) => OpenTableState(
+    openedAt: openedAt ?? this.openedAt,
+    packageId: packageId ?? this.packageId,
+    sessionId: sessionId ?? this.sessionId,
+    timing: timing ?? this.timing,
+    notes: notes ?? this.notes,
+    billIds: billIds ?? List<String>.from(this.billIds),
+    heads: heads ?? this.heads.copy(),
+    rounds: rounds ?? this.rounds.map((r) => r.copy()).toList(),
+    adjusts: adjusts ?? List<TableAdjustment>.from(this.adjusts),
+    log: log ?? List<TableAdjustment>.from(this.log),
+  );
+
   OpenTableState freeze() => OpenTableState(
     openedAt: openedAt,
     packageId: packageId,
+    sessionId: sessionId,
     timing: timing,
     notes: notes,
     billIds: List<String>.unmodifiable(billIds),
@@ -80,6 +109,7 @@ class OpenTableState {
   Map<String, dynamic> toJson() => <String, dynamic>{
     'openedAt': openedAt,
     'packageId': packageId,
+    if (sessionId != null) 'sessionId': sessionId,
     'timing': timing,
     'notes': notes,
     'billIds': billIds,

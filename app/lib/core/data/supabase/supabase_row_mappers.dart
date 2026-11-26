@@ -78,6 +78,8 @@ AddonItem addonFromRow(Row r, int cost) => AddonItem(
             .map(ModifierGroup.fromJson)
             .toList()
       : const <ModifierGroup>[],
+  imageUrl: (r['image_url'] as String?) ?? '',
+  barcode: (r['barcode'] as String?) ?? '',
 );
 
 /// Maps a `suppliers` row.

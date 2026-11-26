@@ -142,6 +142,10 @@ class SaleState extends Equatable {
   TableTotals get cartTotals =>
       TableTotals(a: a, c: c, f: f, ad: Map<String, int>.from(ad));
 
+  List<OrderLineItem> get qrExtraLines => openTable != null
+      ? qrExtraLinesForOpenTable(posState, openTable!, tableId: tableId)
+      : const <OrderLineItem>[];
+
   CalculatedOrder get cartOrder => orderOf(
     posState,
     activePackage,
@@ -154,16 +158,24 @@ class SaleState extends Equatable {
           posState,
           activePackage,
           mergeTotals(sentTotals, cartTotals),
+          extraLines: qrExtraLines,
           roundingOverride: roundingOverride,
         )
-      : cartOrder;
+      : orderOf(
+          posState,
+          activePackage,
+          cartTotals,
+          extraLines: qrExtraLines,
+          roundingOverride: roundingOverride,
+        );
 
   List<SentLineItem> get sentRows =>
       (openTable != null && effectiveTiming == 'after')
       ? sentLines(posState, activePackage, sentTotals)
       : const <SentLineItem>[];
 
-  int get due => openTable != null ? tableDue(posState, openTable!) : 0;
+  int get due =>
+      openTable != null ? tableDue(posState, openTable!, tableId: tableId) : 0;
 
   TableTimerStatus? get timer =>
       openTable != null ? tableTimer(posState, openTable!, now: now) : null;

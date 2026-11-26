@@ -39,6 +39,24 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname === '/qr' || url.pathname.startsWith('/qr/')) return;
+  if (url.pathname.startsWith('/images/templates/')) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE);
+        const hit = await cache.match(req, { ignoreSearch: true });
+        if (hit && (hit.headers.get('content-type') || '').startsWith('image/')) {
+          return hit;
+        }
+        const res = await fetch(req);
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && res.status === 200 && contentType.startsWith('image/')) {
+          await cache.put(req, res.clone());
+        }
+        return res;
+      })(),
+    );
+    return;
+  }
   const isPage = req.mode === 'navigate';
   event.respondWith(
     (async () => {

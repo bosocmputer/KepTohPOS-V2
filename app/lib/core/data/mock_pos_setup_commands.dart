@@ -148,6 +148,7 @@ mixin MockPosSetupCommands implements PosRepository {
             : item.category.trim(),
         description: item.description.trim(),
         priceExtra: item.priceExtra < 0 ? 0 : item.priceExtra,
+        imageUrl: item.imageUrl.trim(),
       );
       s.qrMenuItems.add(normalized);
       s.qrMenuItems.sort((a, b) {
@@ -175,6 +176,7 @@ mixin MockPosSetupCommands implements PosRepository {
             : item.category.trim(),
         description: item.description.trim(),
         priceExtra: item.priceExtra < 0 ? 0 : item.priceExtra,
+        imageUrl: item.imageUrl.trim(),
       );
       s.qrMenuItems.sort((a, b) {
         final cmp = a.sortOrder.compareTo(b.sortOrder);

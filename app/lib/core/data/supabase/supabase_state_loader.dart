@@ -85,7 +85,8 @@ class SupabaseStateLoader {
       _all('packages', '*', 'name'),
       _all(
         'addons',
-        'id, name, category, price, stock, active, is_sample, modifier_groups',
+        'id, name, category, price, stock, active, is_sample, modifier_groups, '
+            'image_url, barcode',
         'name',
       ),
       _all('suppliers', '*', 'name'),
@@ -344,7 +345,7 @@ class SupabaseStateLoader {
           .from('qr_menu_items')
           .select(
             'id, category, name, description, price_extra, package_ids, '
-            'max_per_round, available, is_sample, sort_order',
+            'max_per_round, available, is_sample, sort_order, image_url',
           )
           .eq('shop_id', _shopId)
           .order('sort_order', ascending: true)
@@ -353,7 +354,7 @@ class SupabaseStateLoader {
           .from('qr_orders')
           .select(
             'id, session_id, order_no, status, submitted_by, note, '
-            'created_at, updated_at',
+            'settled_bill_id, created_at, updated_at',
           )
           .eq('shop_id', _shopId)
           .order('created_at', ascending: false)

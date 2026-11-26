@@ -51,6 +51,9 @@ class AppTextInput extends StatefulWidget {
     super.key,
     this.value = '',
     this.onChanged,
+    this.onSubmitted,
+    this.focusNode,
+    this.textInputAction,
     this.placeholder = '',
     this.suffixText,
     this.maxLines = 1,
@@ -62,6 +65,9 @@ class AppTextInput extends StatefulWidget {
 
   final String value;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final FocusNode? focusNode;
+  final TextInputAction? textInputAction;
   final String placeholder;
   final String? suffixText;
   final int maxLines;
@@ -76,13 +82,18 @@ class AppTextInput extends StatefulWidget {
 
 class _AppTextInputState extends State<AppTextInput> {
   late final TextEditingController _controller;
-  late final FocusNode _focusNode;
+  FocusNode? _ownedFocusNode;
+
+  FocusNode get _effectiveFocusNode => widget.focusNode ?? _ownedFocusNode!;
 
   @override
   void initState() {
     super.initState();
     _controller = TextEditingController(text: widget.value);
-    _focusNode = FocusNode()..addListener(_onFocusChange);
+    if (widget.focusNode == null) {
+      _ownedFocusNode = FocusNode();
+    }
+    _effectiveFocusNode.addListener(_onFocusChange);
   }
 
   void _onFocusChange() {
@@ -92,6 +103,16 @@ class _AppTextInputState extends State<AppTextInput> {
   @override
   void didUpdateWidget(covariant AppTextInput oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      (oldWidget.focusNode ?? _ownedFocusNode)?.removeListener(_onFocusChange);
+      if (widget.focusNode != null) {
+        _ownedFocusNode?.dispose();
+        _ownedFocusNode = null;
+      } else {
+        _ownedFocusNode ??= FocusNode();
+      }
+      _effectiveFocusNode.addListener(_onFocusChange);
+    }
     if (widget.value != _controller.text) {
       _controller.value = TextEditingValue(
         text: widget.value,
@@ -102,9 +123,8 @@ class _AppTextInputState extends State<AppTextInput> {
 
   @override
   void dispose() {
-    _focusNode
-      ..removeListener(_onFocusChange)
-      ..dispose();
+    _effectiveFocusNode.removeListener(_onFocusChange);
+    _ownedFocusNode?.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -122,7 +142,7 @@ class _AppTextInputState extends State<AppTextInput> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
         side: BorderSide(
-          color: _focusNode.hasFocus ? tokens.primary : tokens.line,
+          color: _effectiveFocusNode.hasFocus ? tokens.primary : tokens.line,
           width: AppDimensions.borderThick,
         ),
       ),
@@ -140,9 +160,11 @@ class _AppTextInputState extends State<AppTextInput> {
               Expanded(
                 child: TextField(
                   controller: _controller,
-                  focusNode: _focusNode,
+                  focusNode: _effectiveFocusNode,
                   obscureText: widget.obscureText,
                   onChanged: widget.onChanged,
+                  onSubmitted: widget.onSubmitted,
+                  textInputAction: widget.textInputAction,
                   maxLines: widget.maxLines,
                   keyboardType: widget.keyboardType,
                   inputFormatters: widget.inputFormatters,

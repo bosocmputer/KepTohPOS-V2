@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/data/supabase/supabase_pos_repository.dart';
 import 'package:app/domain/domain.dart';
 import 'package:app/domain/pos_command_exception.dart';
 import 'package:app/features/setup/presentation/cubit/setup_state.dart';
@@ -42,6 +43,12 @@ class SetupCubit extends Cubit<SetupState> {
   final PosRepository _repository;
   final DateTime Function() _clock;
   StreamSubscription<PosState>? _sub;
+
+  /// Active Supabase shop ID for media uploads, or empty string in mock mode.
+  String get shopId => switch (_repository) {
+    final SupabasePosRepository r => r.shopId,
+    _ => '',
+  };
 
   /// Switches the active setup navigation section.
   void setTab(String tab) {

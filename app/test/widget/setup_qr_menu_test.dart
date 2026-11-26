@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:app/core/data/mock_pos_repository.dart';
+import 'package:app/core/media/menu_image_picker.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/domain/domain.dart';
 import 'package:app/features/setup/presentation/pages/setup_page.dart';
@@ -225,4 +226,35 @@ void main() {
       expect(edited.priceExtra, 2000);
     },
   );
+
+  testWidgets('SetupQrMenuPanel renders MenuItemImage and '
+      'SetupQrMenuModal renders MenuImagePickerField', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final repo = _buildRepo(
+      fixedNow: fixedNow,
+      businessType: BusinessType.buffetQr,
+      qrMenuItems: const <QrMenuItem>[
+        QrMenuItem(
+          id: 'qrm-img-1',
+          name: 'หมูสามชั้นสไลซ์',
+          category: 'เนื้อสัตว์',
+          maxPerRound: 4,
+          sortOrder: 1,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(_wrap(SetupPage(repo: repo, initialTab: 'qrMenu')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MenuItemImage), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('add-qr-menu-btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('setup-qr-menu-modal')), findsOneWidget);
+    expect(find.byType(MenuImagePickerField), findsOneWidget);
+  });
 }

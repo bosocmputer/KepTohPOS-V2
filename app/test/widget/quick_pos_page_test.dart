@@ -1,4 +1,5 @@
 import 'package:app/core/data/mock_pos_repository.dart';
+import 'package:app/core/media/menu_item_image.dart';
 import 'package:app/core/printer/printer_hub.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/domain/domain.dart';
@@ -7,6 +8,7 @@ import 'package:app/features/pos/presentation/pages/pos_page.dart';
 import 'package:app/features/sale/presentation/widgets/sale_payment_methods.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 PosState _makeDrinkStallState({
   bool openShiftNow = true,
@@ -594,5 +596,79 @@ void main() {
         expect(errors, isEmpty);
       },
     );
+
+    testWidgets('USB barcode scan adds simple addon, opens modifier picker, '
+        'clears search, and renders drink fallback icon', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final state = _makeDrinkStallState();
+      final waterIdx = state.addons.indexWhere((a) => a.id == 'water-1');
+      state.addons[waterIdx] = state.addons[waterIdx].copyWith(
+        barcode: '8850123456789',
+      );
+      final teaIdx = state.addons.indexWhere(
+        (a) => a.id == 'sample-dr-thai-tea',
+      );
+      state.addons[teaIdx] = state.addons[teaIdx].copyWith(
+        barcode: '8859990001112',
+      );
+
+      final repo = MockPosRepository.fromState(state, sessionStaffId: 'st1');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.build(brightness: Brightness.light),
+          home: Scaffold(
+            body: PosPage(repo: repo, now: fixedNow),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Drink item without imageUrl renders drink icon via MenuItemImage,
+      // not the generic dish cloche icon.
+      final waterCard = find.byKey(const ValueKey('pos-product-water-1'));
+      expect(
+        find.descendant(of: waterCard, matching: find.byType(MenuItemImage)),
+        findsOneWidget,
+      );
+      final waterIcon = tester.widget<Icon>(
+        find.descendant(of: waterCard, matching: find.byType(Icon)),
+      );
+      expect(waterIcon.icon, HugeIcons.strokeRoundedSoftDrink01);
+      expect(waterIcon.icon, isNot(HugeIcons.strokeRoundedDish01));
+
+      // 1. Scan exact barcode of simple addon -> adds to cart & clears search
+      final searchField = find.byKey(const ValueKey('pos-search-input'));
+      await tester.enterText(searchField, '8850123456789');
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<Text>(find.byKey(const ValueKey('pos-cart-total'))).data,
+        '฿15',
+      );
+      final searchTextField = tester.widget<TextField>(
+        find.descendant(of: searchField, matching: find.byType(TextField)),
+      );
+      expect(searchTextField.controller?.text, isEmpty);
+
+      // 2. Scan exact barcode of modifier addon -> opens modal & clears search
+      await tester.enterText(searchField, '8859990001112');
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('modifier-picker-modal')),
+        findsOneWidget,
+      );
+      final searchTextFieldAfterMod = tester.widget<TextField>(
+        find.descendant(of: searchField, matching: find.byType(TextField)),
+      );
+      expect(searchTextFieldAfterMod.controller?.text, isEmpty);
+    });
   });
 }

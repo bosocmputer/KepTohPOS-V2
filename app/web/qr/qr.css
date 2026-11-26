@@ -23,8 +23,8 @@
   --radius-lg: 20px;
   --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.06);
   --shadow-md: 0 8px 24px rgba(24, 24, 27, 0.12);
-  --font-body: 'Sarabun', 'Noto Sans Thai', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: 'Prompt', 'Sarabun', 'Noto Sans Thai', system-ui, -apple-system, sans-serif;
+  --font-body: 'IBM Plex Sans Thai', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Anuphan', 'IBM Plex Sans Thai', 'Noto Sans Thai', sans-serif;
 }
 
 *,
@@ -508,10 +508,9 @@ i[data-lucide]:empty::before {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 13px 14px;
+  padding: 12px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: flex-start;
   gap: 12px;
   box-shadow: var(--shadow-sm);
   transition: border-color 0.15s ease, background-color 0.15s ease;
@@ -527,9 +526,60 @@ i[data-lucide]:empty::before {
   background: #FAFAFA;
 }
 
-.menu-info {
+.menu-thumb {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.menu-thumb-img {
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex-shrink: 0;
+  display: block;
+}
+
+.menu-card.sold-out .menu-thumb-img {
+  filter: grayscale(0.45);
+}
+
+.menu-thumb-fallback {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--primary);
+}
+
+.menu-thumb.is-fallback .menu-thumb-img {
+  display: none;
+}
+
+.menu-thumb.is-fallback .menu-thumb-fallback {
+  display: flex;
+}
+
+.menu-body {
   min-width: 0;
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.menu-info {
+  min-width: 0;
 }
 
 .menu-name-row {
@@ -546,6 +596,7 @@ i[data-lucide]:empty::before {
   font-weight: 600;
   color: var(--ink);
   line-height: 1.35;
+  word-break: break-word;
 }
 
 .sold-out-pill {
@@ -564,6 +615,15 @@ i[data-lucide]:empty::before {
   font-size: 13.5px;
   color: var(--ink-muted);
   line-height: 1.4;
+  word-break: break-word;
+}
+
+.menu-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .menu-tags {
@@ -571,7 +631,12 @@ i[data-lucide]:empty::before {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 7px;
+  min-width: 0;
+}
+
+.menu-control {
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .price-badge {
@@ -891,9 +956,12 @@ i[data-lucide]:empty::before {
   align-items: center;
   gap: 11px;
   text-align: left;
+  min-width: 0;
+  flex: 1;
 }
 
 .cart-count-pill {
+  flex-shrink: 0;
   min-width: 30px;
   height: 30px;
   padding: 0 8px;
@@ -911,6 +979,7 @@ i[data-lucide]:empty::before {
 .cart-bar-copy {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .cart-bar-title {
@@ -1065,6 +1134,7 @@ i[data-lucide]:empty::before {
   font-size: 14.5px;
   font-weight: 600;
   color: var(--ink);
+  word-break: break-word;
 }
 
 .cart-item-sub {

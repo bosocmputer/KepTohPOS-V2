@@ -114,7 +114,15 @@ SetupCrudResult upsertAddonInState(PosState s, AddonItem item) {
     return _fail('ราคา ต้นทุน และจำนวนคงเหลือต้องไม่ติดลบ');
   }
   final cat = item.category.trim().isEmpty ? 'เครื่องดื่ม' : item.category;
-  _upsertById(s.addons, item.copyWith(category: cat), (x) => x.id);
+  _upsertById(
+    s.addons,
+    item.copyWith(
+      category: cat,
+      imageUrl: item.imageUrl.trim(),
+      barcode: item.barcode.trim(),
+    ),
+    (x) => x.id,
+  );
   return _ok('บันทึกสินค้าขายเสริมเรียบร้อย');
 }
 

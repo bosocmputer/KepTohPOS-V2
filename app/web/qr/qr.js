@@ -140,17 +140,21 @@ function createDemoState() {
     last_order_at: lastOrderAt,
     last_order_closed: false,
     menu_items: [
-      { id: 'm1', category: 'เนื้อวัวพรีเมียม', name: 'เนื้อเสือร้องไห้สไลซ์', description: 'มันแทรกกำลังดี นุ่มละลายในปาก', price_extra: 0, max_per_round: 5, available: true, sort_order: 1 },
-      { id: 'm2', category: 'เนื้อวัวพรีเมียม', name: 'เนื้อใบพายออสเตรเลีย', description: 'สไลซ์บางพิเศษสำหรับจุ่มชาบู', price_extra: 0, max_per_round: 5, available: true, sort_order: 2 },
-      { id: 'm3', category: 'เนื้อวัวพรีเมียม', name: 'เนื้อวากิว A4 (สั่งเพิ่ม)', description: 'จานพิเศษ 120 กรัม', price_extra: 12900, max_per_round: 3, available: true, sort_order: 3 },
-      { id: 'm4', category: 'หมูและทะเล', name: 'หมูสามชั้นคุโรบูตะ', description: 'นุ่มฉ่ำ ไม่เหนียว', price_extra: 0, max_per_round: 6, available: true, sort_order: 4 },
-      { id: 'm5', category: 'หมูและทะเล', name: 'กุ้งขาวแกะเปลือก', description: 'สดเด้งพร้อมทาน', price_extra: 0, max_per_round: 4, available: true, sort_order: 5 },
-      { id: 'm6', category: 'หมูและทะเล', name: 'หอยเชลล์ฮอกไกโด', description: 'ของหมดชั่วคราว', price_extra: 0, max_per_round: 3, available: false, sort_order: 6 },
-      { id: 'm7', category: 'ผักและลูกชิ้น', name: 'ชุดผักรวมและเห็ดเข็มทอง', description: 'ผักกาดขาว ผักบุ้ง เห็ดเข็มทอง ข้าวโพดหวาน', price_extra: 0, max_per_round: 4, available: true, sort_order: 7 },
-      { id: 'm8', category: 'ผักและลูกชิ้น', name: 'ชีสยืดมอสซาเรลล่า', description: 'ถ้วยพิเศษสำหรับจุ่มชีส', price_extra: 3900, max_per_round: 3, available: true, sort_order: 8 },
+      { id: 'm1', category: 'เนื้อวัวพรีเมียม', name: 'เนื้อริบอายสไลซ์', description: 'มันแทรกกำลังดี นุ่มละลายในปาก', image_url: '/images/templates/ribeye-beef-slice.webp', price_extra: 0, max_per_round: 5, available: true, sort_order: 1 },
+      { id: 'm2', category: 'หมูและเบคอน', name: 'หมูสามชั้นคุโรบูตะ', description: 'นุ่มฉ่ำ ไม่เหนียว สไลซ์บางกำลังดี', image_url: '/images/templates/pork-belly-slice.webp', price_extra: 0, max_per_round: 6, available: true, sort_order: 2 },
+      { id: 'm3', category: 'หมูและเบคอน', name: 'สันคอหมูสไลซ์', description: 'เนื้อนุ่มแทรกมัน จุ่มซุปดำลงตัว', image_url: '/images/templates/pork-neck-slice.webp', price_extra: 0, max_per_round: 6, available: true, sort_order: 3 },
+      { id: 'm4', category: 'หมูและเบคอน', name: 'เบคอนรมควัน (สั่งเพิ่ม)', description: 'หอมกลิ่นรมควัน จานพิเศษ', image_url: '/images/templates/smoked-bacon.webp', price_extra: 5900, max_per_round: 3, available: true, sort_order: 4 },
+      { id: 'm5', category: 'ทะเลสด', name: 'กุ้งขาวแกะเปลือก', description: 'สดเด้งพร้อมทาน', image_url: '/images/templates/fresh-shrimp.webp', price_extra: 0, max_per_round: 4, available: true, sort_order: 5 },
+      { id: 'm6', category: 'ทะเลสด', name: 'ปลาหมึกสด', description: 'ของหมดชั่วคราว', image_url: '/images/templates/fresh-squid.webp', price_extra: 0, max_per_round: 3, available: false, sort_order: 6 },
+      { id: 'm7', category: 'ลูกชิ้นและของทานเล่น', name: 'ลูกชิ้นรวม', description: 'ลูกชิ้นหมู ปลา เต้าหู้ปลา', image_url: '/images/templates/mixed-meatballs.webp', price_extra: 0, max_per_round: 4, available: true, sort_order: 7 },
+      { id: 'm8', category: 'ลูกชิ้นและของทานเล่น', name: 'เต้าหู้ชีส (สั่งเพิ่ม)', description: 'ไส้ชีสเยิ้มเต็มคำ', image_url: '/images/templates/cheese-tofu.webp', price_extra: 3900, max_per_round: 3, available: true, sort_order: 8 },
+      { id: 'm9', category: 'ผักและเส้น', name: 'ชุดผักรวม', description: 'ผักกาดขาว ผักบุ้ง ข้าวโพดหวาน', image_url: '/images/templates/mixed-veggies.webp', price_extra: 0, max_per_round: 4, available: true, sort_order: 9 },
+      { id: 'm10', category: 'ผักและเส้น', name: 'เห็ดเข็มทอง', description: 'สดกรอบ ล้างสะอาดพร้อมจุ่ม', image_url: '/images/templates/enoki-mushroom.webp', price_extra: 0, max_per_round: 4, available: true, sort_order: 10 },
+      { id: 'm11', category: 'ผักและเส้น', name: 'วุ้นเส้นสด', description: 'เหนียวนุ่ม ซึมน้ำซุปดี', image_url: '/images/templates/glass-noodles.webp', price_extra: 0, max_per_round: 4, available: true, sort_order: 11 },
+      { id: 'm12', category: 'น้ำจิ้ม', name: 'น้ำจิ้มสุกี้-ซีฟู้ด', description: 'สูตรเด็ดประจำร้าน พร้อมพริกกระเทียมมะนาว', image_url: '/images/templates/suki-seafood-sauce.webp', price_extra: 0, max_per_round: 4, available: true, sort_order: 12 },
     ],
     cart_items: [
-      { menu_item_id: 'm1', name: 'เนื้อเสือร้องไห้สไลซ์', category: 'เนื้อวัวพรีเมียม', price_extra: 0, qty: 2, updated_by: 'มิน', updated_at: new Date(now - 60000).toISOString() },
+      { menu_item_id: 'm1', name: 'เนื้อริบอายสไลซ์', category: 'เนื้อวัวพรีเมียม', price_extra: 0, qty: 2, updated_by: 'มิน', updated_at: new Date(now - 60000).toISOString() },
     ],
     orders: [
       {
@@ -162,8 +166,8 @@ function createDemoState() {
         created_at: new Date(now - 8 * 60 * 1000).toISOString(),
         updated_at: new Date(now - 5 * 60 * 1000).toISOString(),
         items: [
-          { id: 'oi-1', menu_item_id: 'm4', item_name: 'หมูสามชั้นคุโรบูตะ', category: 'หมูและทะเล', qty: 3, price_extra: 0 },
-          { id: 'oi-2', menu_item_id: 'm7', item_name: 'ชุดผักรวมและเห็ดเข็มทอง', category: 'ผักและลูกชิ้น', qty: 1, price_extra: 0 },
+          { id: 'oi-1', menu_item_id: 'm2', item_name: 'หมูสามชั้นคุโรบูตะ', category: 'หมูและเบคอน', qty: 3, price_extra: 0 },
+          { id: 'oi-2', menu_item_id: 'm9', item_name: 'ชุดผักรวม', category: 'ผักและเส้น', qty: 1, price_extra: 0 },
         ],
       },
     ],
@@ -561,6 +565,32 @@ function renderCategories(categories) {
     .join('');
 }
 
+function resolveThumbUrl(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  if (!url) return '';
+  if (url.startsWith('/') || url.startsWith('https://') || url.startsWith('http://')) {
+    return url;
+  }
+  return '';
+}
+
+function getCategoryThumbIcon(category) {
+  const cat = String(category || '');
+  if (/ทะเล|กุ้ง|หมึก|ปลา/.test(cat)) {
+    return { icon: 'fish', fallback: '🦐' };
+  }
+  if (/ผัก|เห็ด|สลัด/.test(cat)) {
+    return { icon: 'salad', fallback: '🥬' };
+  }
+  if (/น้ำจิ้ม|ซุป/.test(cat)) {
+    return { icon: 'soup', fallback: '🍲' };
+  }
+  if (/เครื่องดื่ม|น้ำ|ชา|กาแฟ/.test(cat)) {
+    return { icon: 'cup-soda', fallback: '🥤' };
+  }
+  return { icon: 'utensils', fallback: '🍽' };
+}
+
 function renderMenuCardHtml(item, cartItem, closed) {
   const qty = cartItem ? Number(cartItem.qty || 0) : 0;
   const maxPerRound = Number(item.max_per_round || 0);
@@ -569,6 +599,16 @@ function renderMenuCardHtml(item, cartItem, closed) {
   const atLimit = maxPerRound > 0 && qty >= maxPerRound;
   const disableAdd = unavailable || closed || atLimit || isPending;
   const disableMinus = closed || isPending || qty <= 0;
+
+  const imageUrl = resolveThumbUrl(item.image_url);
+  const thumbIcon = getCategoryThumbIcon(item.category);
+  const thumbHtml = `
+    <div class="menu-thumb${imageUrl ? '' : ' is-fallback'}">
+      ${imageUrl ? `<img class="menu-thumb-img" src="${escapeHtml(imageUrl)}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async">` : ''}
+      <span class="menu-thumb-fallback" aria-hidden="true">
+        <i data-lucide="${escapeHtml(thumbIcon.icon)}" data-fallback="${escapeHtml(thumbIcon.fallback)}" class="icon-md"></i>
+      </span>
+    </div>`;
 
   const priceHtml = Number(item.price_extra || 0) > 0
     ? `<span class="price-badge extra tabular-nums">+${escapeHtml(formatBaht(item.price_extra))} ฿</span>`
@@ -611,19 +651,24 @@ function renderMenuCardHtml(item, cartItem, closed) {
 
   return `
     <article class="menu-card${qty > 0 ? ' in-cart' : ''}${unavailable ? ' sold-out' : ''}">
-      <div class="menu-info">
-        <div class="menu-name-row">
-          <h3 class="menu-name">${escapeHtml(item.name)}</h3>
-          ${soldOutPill}
+      ${thumbHtml}
+      <div class="menu-body">
+        <div class="menu-info">
+          <div class="menu-name-row">
+            <h3 class="menu-name">${escapeHtml(item.name)}</h3>
+            ${soldOutPill}
+          </div>
+          ${descHtml}
+          ${updatedByHtml}
         </div>
-        ${descHtml}
-        <div class="menu-tags">
-          ${priceHtml}
-          ${quotaHtml}
+        <div class="menu-footer">
+          <div class="menu-tags">
+            ${priceHtml}
+            ${quotaHtml}
+          </div>
+          <div class="menu-control">${controlHtml}</div>
         </div>
-        ${updatedByHtml}
       </div>
-      ${controlHtml}
     </article>`;
 }
 
@@ -1090,6 +1135,22 @@ function bindEvents() {
   };
   dom.menuList.addEventListener('click', onMenuOrCartClick);
   dom.cartSheetItems.addEventListener('click', onMenuOrCartClick);
+
+  dom.menuList.addEventListener(
+    'error',
+    (e) => {
+      const target = e.target;
+      if (!(target instanceof HTMLImageElement) || !target.classList.contains('menu-thumb-img')) {
+        return;
+      }
+      const wrap = target.closest('.menu-thumb');
+      if (wrap) {
+        wrap.classList.add('is-fallback');
+      }
+      target.hidden = true;
+    },
+    true,
+  );
 
   dom.openCartBtn.addEventListener('click', () => {
     renderCartBarAndSheet();

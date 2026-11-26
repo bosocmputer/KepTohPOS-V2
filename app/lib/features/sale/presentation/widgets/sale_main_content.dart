@@ -140,7 +140,10 @@ class SaleMainContent extends StatelessWidget {
           const SizedBox(height: 12),
           Container(
             key: const ValueKey('just-opened-qr-banner'),
-            padding: const EdgeInsets.all(AppDimensions.space3),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.space3,
+              vertical: AppDimensions.space2,
+            ),
             decoration: BoxDecoration(
               color: t.primarySoft,
               borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
@@ -153,21 +156,12 @@ class SaleMainContent extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'เปิดโต๊ะ ${table.name} แล้ว — '
-                    'พิมพ์ใบ QR โต๊ะให้ลูกค้าสแกนสั่งอาหารได้เลย',
+                    'กดปุ่ม "QR โต๊ะ" ด้านล่างเพื่อให้ลูกค้าสแกนหรือพิมพ์ใบ QR',
                     style: tt.bodySmall?.copyWith(
                       color: t.primaryInk,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ),
-                const SizedBox(width: AppDimensions.space2),
-                Btn(
-                  key: const ValueKey('opened-table-qr-btn'),
-                  kind: BtnKind.primary,
-                  size: BtnSize.sm,
-                  icon: 'qr',
-                  label: 'พิมพ์ใบ QR โต๊ะ',
-                  onPressed: onRequestShowTableQr,
                 ),
                 if (onDismissJustOpenedQrBanner != null) ...[
                   const SizedBox(width: AppDimensions.space1),
@@ -319,10 +313,11 @@ class _OccupiedTableBanner extends StatelessWidget {
                   kind: BtnKind.primary,
                   size: BtnSize.sm,
                   icon: 'qr',
-                  label: 'พิมพ์ใบ QR โต๊ะ',
+                  label: 'QR โต๊ะ',
                   onPressed: onRequestShowTableQr,
                 ),
-              if (onRequestViewSlip != null)
+              if (onRequestViewSlip != null &&
+                  !ShopModeProfile.fromShop(state.posState.shop).useQrSelfOrder)
                 Btn(
                   key: const ValueKey('banner-pos-slip-btn'),
                   size: BtnSize.sm,

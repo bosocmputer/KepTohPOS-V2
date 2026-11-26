@@ -1,3 +1,4 @@
+import 'package:app/core/media/menu_item_image.dart';
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/utils/formatters.dart';
 import 'package:app/core/widgets/widgets.dart';
@@ -157,7 +158,54 @@ class SetupCatalogPanel extends StatelessWidget {
         onEdit: (a) => onOpenEditor('addons', a),
         onDelete: (a) => onRequestDelete('addons', a.id, a.name),
         columns: [
-          _nameCol('ชื่อสินค้า', (a) => a.name, (a) => a.isSample),
+          DataTableCol<AddonItem>(
+            key: 'name',
+            label: 'ชื่อสินค้า',
+            flex: 3,
+            cellBuilder: (ctx, a) => Row(
+              children: [
+                MenuItemImage(
+                  imageUrl: a.imageUrl,
+                  category: a.category,
+                  name: a.name,
+                  size: 36,
+                  borderRadius: AppDimensions.radiusSm,
+                ),
+                const SizedBox(width: AppDimensions.space2_5),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Wrap(
+                        spacing: AppDimensions.space1_5,
+                        runSpacing: AppDimensions.space1,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(a.name),
+                          if (a.isSample)
+                            const Pill(
+                              tone: PillTone.orange,
+                              child: Text('ตัวอย่าง'),
+                            ),
+                        ],
+                      ),
+                      if (a.barcode.trim().isNotEmpty)
+                        Text(
+                          a.barcode.trim(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
+                            color: ctx.tokens.muted,
+                            fontSize: AppDimensions.fsXs,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
           _col('cat', 'หมวด', (a) => a.category),
           _col('price', 'ราคาขาย', (a) => baht(a.price)),
           _col('cost', 'ต้นทุน/หน่วย', (a) => '฿${fmtQ(a.cost / 100)}'),

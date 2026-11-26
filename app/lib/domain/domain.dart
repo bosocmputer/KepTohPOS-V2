@@ -30,7 +30,7 @@ BillRecord? buildTablePosSlip(
   final o = s.openTables[tableId];
   final tb = s.tables.where((t) => t.id == tableId).firstOrNull;
   if (o == null || tb == null) return null;
-  final due = tableDue(s, o);
+  final due = tableDue(s, o, tableId: tableId);
   if (due == 0 && o.billIds.isNotEmpty) {
     for (final bid in o.billIds.reversed) {
       final b = s.sales.where((x) => x.id == bid && !x.voided).firstOrNull;
@@ -40,10 +40,13 @@ BillRecord? buildTablePosSlip(
     if (last != null) return last;
   }
   final pkg = s.packages.where((p) => p.id == o.packageId).firstOrNull;
+  final qrExtra = qrExtraLinesForOpenTable(s, o, tableId: tableId);
   final totals = o.timing == 'after'
       ? tableTotals(o)
-      : TableTotals(a: o.heads.a, c: o.heads.c, f: o.heads.f);
-  final order = orderOf(s, pkg, totals);
+      : (qrExtra.isNotEmpty && o.billIds.isNotEmpty
+            ? TableTotals()
+            : TableTotals(a: o.heads.a, c: o.heads.c, f: o.heads.f));
+  final order = orderOf(s, pkg, totals, extraLines: qrExtra);
   final current = now ?? DateTime.now();
   final (eatUntil, limitMin) = billTimerSnapshot(
     s,

@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:app/app.dart';
 import 'package:app/core/data/mock_pos_repository.dart';
+import 'package:app/core/theme/app_theme.dart';
 import 'package:app/domain/domain.dart';
 import 'package:app/features/bills/presentation/cubit/bills_cubit.dart';
 import 'package:app/features/bills/presentation/pages/bills_page.dart';
+import 'package:app/features/dashboard/presentation/widgets/profit_chart.dart';
 import 'package:app/features/tables/presentation/pages/tables_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -147,6 +149,73 @@ void main() {
       // Redirected away from /dashboard to /tables
       expect(find.byKey(const ValueKey('dashboard-hero-card')), findsNothing);
       expect(find.byType(TablesPage), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ProfitChart zero-data and sub-3-baht Y-axis never renders duplicate ticks',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      LedgerDaySummary makeDay(String date, {double? netProfit}) =>
+          LedgerDaySummary(
+            date: date,
+            closed: netProfit != null,
+            isToday: false,
+            bills: 0,
+            a: 0,
+            c: 0,
+            f: 0,
+            heads: 0,
+            headsW: 0,
+            gross: 0,
+            net: 0,
+            buffetNet: 0,
+            addonNet: 0,
+            addonCost: 0,
+            purchases: 0,
+            expenses: 0,
+            fixed: 0,
+            ingCost: 0,
+            profit: netProfit,
+            netProfit: netProfit,
+            costPerHead: 0,
+            foodPct: 0,
+            estItems: 0,
+            rows: const <IngredientDayRow>[],
+          );
+
+      final zeroDays = <LedgerDaySummary>[
+        makeDay('2026-11-01', netProfit: 0),
+        makeDay('2026-11-02'),
+        makeDay('2026-11-03', netProfit: 0),
+      ];
+      final zeroAxis = computeProfitChartAxis(zeroDays, showNetProfit: true);
+      final zeroLabels = zeroAxis.ticks.map((e) => e.$2).toList();
+      expect(zeroLabels, const <String>['100', '200', '300']);
+      expect(zeroLabels.toSet().length, zeroLabels.length);
+
+      final tinyDays = <LedgerDaySummary>[
+        makeDay('2026-11-01', netProfit: 50), // 0.50 THB
+      ];
+      final tinyAxis = computeProfitChartAxis(tinyDays, showNetProfit: true);
+      final tinyLabels = tinyAxis.ticks.map((e) => e.$2).toList();
+      expect(tinyLabels, const <String>['1', '2', '3']);
+      expect(tinyLabels.toSet().length, tinyLabels.length);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.build(brightness: Brightness.light),
+          home: Scaffold(body: ProfitChart(days: zeroDays)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfitChart), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('profit-chart-bar-2026-11-01')),
+        findsOneWidget,
+      );
     },
   );
 }

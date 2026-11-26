@@ -1,5 +1,6 @@
 import 'package:app/app.dart';
 import 'package:app/core/data/mock_pos_repository.dart';
+import 'package:app/domain/domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -343,6 +344,73 @@ void main() {
       final settled = repo.state.sales.last;
       expect(settled.total, 57500);
       expect(settled.rounding, -23);
+    },
+  );
+
+  testWidgets(
+    'SalePage deduplicates QR table & POS slip buttons on occupied buffet_qr '
+    'table and hides dot separator when childRule is empty',
+    (tester) async {
+      tester.view.physicalSize = const Size(1366, 1024);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final repo = MockPosRepository.createFallback()
+        ..update((s) {
+          s.shop = s.shop.copyWith(businessType: BusinessType.buffetQr);
+          if (s.packages.isNotEmpty) {
+            final p = s.packages.first;
+            s.packages[0] = PackageItem(
+              id: p.id,
+              name: p.name,
+              adultPrice: p.adultPrice,
+              childPrice: 9900,
+              childRule: '   ',
+              freeRule: p.freeRule,
+            );
+          }
+        });
+
+      await tester.pumpWidget(KepTohApp(repository: repo));
+      await tester.pumpAndSettle();
+
+      // 1. Open free table A1 (t1) -> empty childRule renders "฿99" without "·"
+      await tester.tap(find.byKey(const ValueKey('table-card-t1')));
+      await tester.pumpAndSettle();
+
+      final orderPanel = find.byKey(const ValueKey('sale-order-panel'));
+      expect(
+        find.descendant(of: orderPanel, matching: find.text('฿99')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: orderPanel, matching: find.textContaining('฿99 ·')),
+        findsNothing,
+      );
+
+      // 2. Switch to กินก่อนจ่าย and send round to open table + session
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('sale-timing-seg')),
+          matching: find.text('กินก่อนจ่าย'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('sale-send-round-btn')));
+      await tester.pumpAndSettle();
+
+      // 3. Strictly 1 "QR โต๊ะ" button and 1 POS slip button on /sale
+      expect(find.byKey(const ValueKey('banner-table-qr-btn')), findsOneWidget);
+      expect(find.text('QR โต๊ะ'), findsOneWidget);
+      expect(find.byKey(const ValueKey('topbar-table-qr-btn')), findsNothing);
+      expect(find.byKey(const ValueKey('opened-table-qr-btn')), findsNothing);
+      expect(find.text('พิมพ์ใบ QR โต๊ะ'), findsNothing);
+      expect(find.byKey(const ValueKey('topbar-pos-slip-btn')), findsNothing);
+      expect(find.byKey(const ValueKey('banner-pos-slip-btn')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('order-panel-pos-slip-btn')),
+        findsOneWidget,
+      );
     },
   );
 }

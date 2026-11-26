@@ -95,30 +95,80 @@ class SetupNavSidebar extends StatelessWidget {
     final t = context.tokens;
     return SetupCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final useWrap = constraints.maxWidth >= 640;
+          if (!useWrap) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildGroupSegment(context, 'ร้านและต้นทุน'),
-                _vDivider(t),
-                _buildGroupSegment(context, 'เมนูและพื้นที่ขาย'),
-                _vDivider(t),
-                _buildGroupSegment(context, 'สต็อกและคู่ค้า'),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _buildGroupSegment(
+                        context,
+                        'ร้านและต้นทุน',
+                        wrapItems: false,
+                      ),
+                      _vDivider(t),
+                      _buildGroupSegment(
+                        context,
+                        'เมนูและพื้นที่ขาย',
+                        wrapItems: false,
+                      ),
+                      _vDivider(t),
+                      _buildGroupSegment(
+                        context,
+                        'สต็อกและคู่ค้า',
+                        wrapItems: false,
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Divider(height: 1, thickness: 1, color: t.line),
+                ),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: _buildGroupSegment(
+                    context,
+                    'การเงินและระบบ',
+                    wrapItems: false,
+                  ),
+                ),
               ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Divider(height: 1, thickness: 1, color: t.line),
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: _buildGroupSegment(context, 'การเงินและระบบ'),
-          ),
-        ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                spacing: 16,
+                runSpacing: 10,
+                children: [
+                  _buildGroupSegment(context, 'ร้านและต้นทุน', wrapItems: true),
+                  _buildGroupSegment(
+                    context,
+                    'เมนูและพื้นที่ขาย',
+                    wrapItems: true,
+                  ),
+                  _buildGroupSegment(
+                    context,
+                    'สต็อกและคู่ค้า',
+                    wrapItems: true,
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Divider(height: 1, thickness: 1, color: t.line),
+              ),
+              _buildGroupSegment(context, 'การเงินและระบบ', wrapItems: true),
+            ],
+          );
+        },
       ),
     );
   }
@@ -130,7 +180,11 @@ class SetupNavSidebar extends StatelessWidget {
     color: t.line,
   );
 
-  Widget _buildGroupSegment(BuildContext context, String groupLabel) {
+  Widget _buildGroupSegment(
+    BuildContext context,
+    String groupLabel, {
+    required bool wrapItems,
+  }) {
     final items = _byGroup(groupLabel);
     final t = context.tokens;
     final tt = Theme.of(context).textTheme;
@@ -147,15 +201,22 @@ class SetupNavSidebar extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < items.length; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
-              _buildNavItem(context, items[i]),
+        if (wrapItems)
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [for (final item in items) _buildNavItem(context, item)],
+          )
+        else
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                _buildNavItem(context, items[i]),
+              ],
             ],
-          ],
-        ),
+          ),
       ],
     );
   }

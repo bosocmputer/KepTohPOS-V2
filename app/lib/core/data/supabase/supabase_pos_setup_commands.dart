@@ -144,6 +144,8 @@ mixin SupabasePosSetupCommands on SupabasePosBase implements PosRepository {
         'active': i.active,
         'is_sample': i.isSample,
         'modifier_groups': i.modifierGroups.map((g) => g.toJson()).toList(),
+        'image_url': i.imageUrl.trim(),
+        'barcode': i.barcode.trim(),
       },
     ),
   );
@@ -410,6 +412,7 @@ mixin SupabasePosSetupCommands on SupabasePosBase implements PosRepository {
     'available': item.available,
     'is_sample': item.isSample,
     'sort_order': item.sortOrder,
+    'image_url': item.imageUrl.trim(),
   };
 
   @override

@@ -27,7 +27,17 @@ mixin MockPosCommands implements PosRepository {
     required String notes,
     DateTime? now,
   }) async => update(
-    (s) => sendRound(s, table, cart, staff, timing, packageId, notes, now: now),
+    (s) => sendRound(
+      s,
+      table,
+      cart,
+      staff,
+      timing,
+      packageId,
+      notes,
+      sessionId: 'mock-session-${table.id}',
+      now: now,
+    ),
   );
 
   @override
@@ -71,6 +81,7 @@ mixin MockPosCommands implements PosRepository {
       bankAccount: bankAccount,
       notes: notes,
       rounding: rounding,
+      sessionId: 'mock-session-${table.id}',
       now: now,
     ),
   );

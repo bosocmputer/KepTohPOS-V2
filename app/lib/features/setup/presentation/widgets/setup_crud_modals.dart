@@ -1,3 +1,4 @@
+import 'package:app/core/media/menu_image_picker.dart';
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/utils/formatters.dart';
 import 'package:app/core/widgets/widgets.dart';
@@ -256,6 +257,20 @@ class _SetupCrudEditorModalState extends State<SetupCrudEditorModal> {
   Widget _buildAddonFields() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      Padding(
+        padding: const EdgeInsets.only(bottom: AppDimensions.space3),
+        child: Field(
+          label: 'รูปสินค้า (ไม่บังคับ)',
+          child: MenuImagePickerField(
+            imageUrl: _addon.imageUrl,
+            shopId: widget.cubit.shopId,
+            category: _addon.category,
+            itemName: _addon.name,
+            onChanged: (url) =>
+                setState(() => _addon = _addon.copyWith(imageUrl: url)),
+          ),
+        ),
+      ),
       _row(
         _txt(
           'ชื่อสินค้า *',
@@ -284,14 +299,24 @@ class _SetupCrudEditorModalState extends State<SetupCrudEditorModal> {
           numKey: true,
         ),
       ),
-      Padding(
-        padding: const EdgeInsets.only(bottom: AppDimensions.space3),
-        child: _txt(
+      _row(
+        _txt(
           'จำนวนคงเหลือในสต็อก',
           _addon.stock.toString(),
           (v) => _addon = _addon.copyWith(stock: int.tryParse(v) ?? 0),
           hint: 'ตัดสต็อกอัตโนมัติเมื่อรับชำระเงิน',
           numKey: true,
+        ),
+        Field(
+          label: 'บาร์โค้ด (ถ้ามี)',
+          hint: 'สแกนหรือกรอกรหัสเพื่อขายด่วนหน้า POS',
+          child: AppTextInput(
+            key: const ValueKey('setup-addon-barcode-input'),
+            value: _addon.barcode,
+            placeholder: 'สแกนหรือกรอกรหัสบาร์โค้ด',
+            onChanged: (v) =>
+                setState(() => _addon = _addon.copyWith(barcode: v)),
+          ),
         ),
       ),
       AppSwitch(

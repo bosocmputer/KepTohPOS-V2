@@ -114,10 +114,12 @@ class _SetupPageState extends State<SetupPage> {
     final pkg = s.packages.where((p) => p.isSample).length;
     final ad = s.addons.where((a) => a.isSample).length;
     final tb = s.tables.where((t) => t.isSample).length;
+    final qr = s.qrMenuItems.where((m) => m.isSample).length;
     final parts = <String>[
       if (pkg > 0) 'แพ็กเกจ $pkg รายการ',
       if (ad > 0) 'เมนู/สินค้า $ad รายการ',
       if (tb > 0) 'โต๊ะ $tb โต๊ะ',
+      if (qr > 0) '$qr เมนู QR',
     ];
     final summary = parts.isEmpty ? 'ข้อมูลตัวอย่างทั้งหมด' : parts.join(', ');
     return Confirm(

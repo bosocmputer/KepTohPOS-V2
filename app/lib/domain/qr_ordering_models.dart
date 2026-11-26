@@ -15,6 +15,7 @@ class QrMenuItem {
     this.available = true,
     this.isSample = false,
     this.sortOrder = 0,
+    this.imageUrl = '',
   });
 
   factory fromJson(Map<String, dynamic> j) {
@@ -34,6 +35,7 @@ class QrMenuItem {
       available: (j['available'] as bool?) ?? true,
       isSample: ((j['is_sample'] ?? j['isSample']) as bool?) ?? false,
       sortOrder: ((j['sort_order'] ?? j['sortOrder']) as num?)?.toInt() ?? 0,
+      imageUrl: ((j['image_url'] ?? j['imageUrl']) as String?) ?? '',
     );
   }
 
@@ -53,6 +55,7 @@ class QrMenuItem {
   final bool available;
   final bool isSample;
   final int sortOrder;
+  final String imageUrl;
 
   QrMenuItem copyWith({
     String? id,
@@ -65,6 +68,7 @@ class QrMenuItem {
     bool? available,
     bool? isSample,
     int? sortOrder,
+    String? imageUrl,
   }) => QrMenuItem(
     id: id ?? this.id,
     category: category ?? this.category,
@@ -76,6 +80,7 @@ class QrMenuItem {
     available: available ?? this.available,
     isSample: isSample ?? this.isSample,
     sortOrder: sortOrder ?? this.sortOrder,
+    imageUrl: imageUrl ?? this.imageUrl,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -89,6 +94,7 @@ class QrMenuItem {
     'available': available,
     'isSample': isSample,
     'sortOrder': sortOrder,
+    'imageUrl': imageUrl,
   };
 }
 
@@ -145,6 +151,7 @@ class QrOrderRecord {
     this.submittedBy = '',
     this.note = '',
     this.items = const <QrOrderLine>[],
+    this.settledBillId,
   });
 
   factory fromJson(Map<String, dynamic> j) {
@@ -169,6 +176,7 @@ class QrOrderRecord {
       items: List<QrOrderLine>.unmodifiable(
         rawItems.cast<Map<String, dynamic>>().map(QrOrderLine.fromJson),
       ),
+      settledBillId: (j['settled_bill_id'] ?? j['settledBillId']) as String?,
     );
   }
 
@@ -185,6 +193,7 @@ class QrOrderRecord {
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<QrOrderLine> items;
+  final String? settledBillId;
 
   QrOrderRecord copyWith({
     String? id,
@@ -198,6 +207,7 @@ class QrOrderRecord {
     DateTime? createdAt,
     DateTime? updatedAt,
     List<QrOrderLine>? items,
+    String? settledBillId,
   }) => QrOrderRecord(
     id: id ?? this.id,
     sessionId: sessionId ?? this.sessionId,
@@ -210,6 +220,7 @@ class QrOrderRecord {
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     items: items ?? List<QrOrderLine>.from(this.items),
+    settledBillId: settledBillId ?? this.settledBillId,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -224,6 +235,7 @@ class QrOrderRecord {
     'createdAt': createdAt.toUtc().toIso8601String(),
     'updatedAt': updatedAt.toUtc().toIso8601String(),
     'items': items.map((x) => x.toJson()).toList(),
+    if (settledBillId != null) 'settledBillId': settledBillId,
   };
 }
 

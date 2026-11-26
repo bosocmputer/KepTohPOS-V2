@@ -239,6 +239,7 @@ void main() {
   group('SetupGuideCard checklist', () {
     setUp(() {
       PrinterHub.resetForTest(null, const PrinterSettings());
+      SetupGuideCard.resetSkipPrinterForTest();
     });
 
     testWidgets('auto-checks promptpay & shift, collapses/expands, dismisses, '
@@ -357,6 +358,167 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('setup-guide-card')), findsNothing);
     });
+
+    testWidgets('starts collapsed in compact 1-line bar on mobile (< 640) and '
+        'quick-counter modes, and expands on tap', (tester) async {
+      final drinkState = _buildRepo(fixedNow: fixedNow).state.copy()
+        ..shop = const ShopConfig(
+          name: 'ร้านน้ำปั่น',
+          businessType: BusinessType.drinkStall,
+        )
+        ..addons.clear()
+        ..shifts.clear()
+        ..sales.clear();
+
+      // 1. Desktop quick-counter mode (/pos): starts collapsed
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        _wrapApp(
+          SetupGuideCard(
+            key: const ValueKey('guide-drink-desktop'),
+            posState: drinkState,
+            onGoShopSetup: () {},
+            onGoMenuSetup: () {},
+            onOpenShiftOrSell: () {},
+            onDismiss: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('setup-guide-compact-bar')),
+        findsOneWidget,
+      );
+      expect(find.text('ตั้งค่าร้านเริ่มต้น (0/4)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('setup-guide-step-1')), findsNothing);
+
+      // Tap compact bar to expand
+      await tester.tap(find.byKey(const ValueKey('setup-guide-compact-bar')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('setup-guide-step-1')), findsOneWidget);
+
+      // 2. Mobile viewport (< 640) even in buffet_classic: starts collapsed
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      final buffetState = _buildRepo(fixedNow: fixedNow).state.copy()
+        ..shop = const ShopConfig(name: 'ร้านหมูกระทะ')
+        ..packages.clear()
+        ..shifts.clear()
+        ..sales.clear();
+      await tester.pumpWidget(
+        _wrapApp(
+          SetupGuideCard(
+            key: const ValueKey('guide-buffet-mobile'),
+            posState: buffetState,
+            onGoShopSetup: () {},
+            onGoMenuSetup: () {},
+            onOpenShiftOrSell: () {},
+            onDismiss: () {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('setup-guide-compact-bar')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('setup-guide-step-1')), findsNothing);
+    });
+
+    testWidgets(
+      'buffet_qr checks real qrMenuItems for step 2 and skip-printer lets user '
+      'complete 4/4',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final state = _buildRepo(fixedNow: fixedNow).state.copy()
+          ..shop = const ShopConfig(
+            name: 'ร้านชาบู QR',
+            promptpay: '0812345678',
+            businessType: BusinessType.buffetQr,
+          )
+          ..packages.clear()
+          ..packages.add(
+            const PackageItem(
+              id: 'sample-pk',
+              name: 'แพ็กเกจตัวอย่าง',
+              adultPrice: 29900,
+              childPrice: 15900,
+              isSample: true,
+            ),
+          )
+          ..qrMenuItems.clear()
+          ..qrMenuItems.add(
+            const QrMenuItem(id: 'qr-real-1', name: 'สันคอหมูสไลด์'),
+          )
+          ..shifts.clear()
+          ..sales.clear();
+
+        await tester.pumpWidget(
+          _wrapApp(
+            SetupGuideCard(
+              posState: state,
+              onGoShopSetup: () {},
+              onGoMenuSetup: () {},
+              onOpenShiftOrSell: () {},
+              onDismiss: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Step 1 (promptpay) + Step 2 (real qrMenuItem) done -> 2/4
+        expect(find.text('เริ่มต้นใช้งานร้านของคุณ (2/4)'), findsOneWidget);
+        expect(
+          find.text('เพิ่มแพ็กเกจหรือเมนู QR จริงของร้าน'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('setup-guide-step-2-done')),
+          findsOneWidget,
+        );
+
+        // Tap "ข้ามขั้นนี้" on Step 3 -> 3/4 and shows skipped label
+        final skipBtn = find.byKey(
+          const ValueKey('setup-guide-skip-printer-btn'),
+        );
+        expect(skipBtn, findsOneWidget);
+        await tester.tap(skipBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.text('เริ่มต้นใช้งานร้านของคุณ (3/4)'), findsOneWidget);
+        expect(find.text('ข้ามแล้ว (ไม่ใช้เครื่องพิมพ์)'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('setup-guide-step-3-done')),
+          findsOneWidget,
+        );
+        expect(skipBtn, findsNothing);
+
+        // Open shift -> 4/4 -> card hides automatically
+        final allDoneState = state.copy();
+        openShift(
+          allDoneState,
+          staffId: 'st1',
+          floatAmount: 100000,
+          now: fixedNow,
+        );
+        await tester.pumpWidget(
+          _wrapApp(
+            SetupGuideCard(
+              posState: allDoneState,
+              onGoShopSetup: () {},
+              onGoMenuSetup: () {},
+              onOpenShiftOrSell: () {},
+              onDismiss: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('setup-guide-card')), findsNothing);
+      },
+    );
   });
 
   group('SetupPage POS Mode Switcher & Clear Sample Data', () {
@@ -558,5 +720,129 @@ void main() {
       );
       expect(repo.state.tables.any((t) => t.isSample), isTrue);
     });
+
+    testWidgets(
+      'general_pos hides table-map switch, shows info note, and saves '
+      'generalPosUseTables=false',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final repo = _buildRepo(fixedNow: fixedNow);
+        await tester.pumpWidget(_wrapApp(SetupPage(repo: repo)));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const ValueKey('setup-mode-card-general_pos')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('setup-general-use-tables-switch')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('setup-general-tables-info-note')),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('โหมดผังโต๊ะสำหรับร้านอาหารตามสั่ง'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const ValueKey('setup-mode-apply-btn')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('setup-mode-confirm-yes-btn')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(repo.state.shop.businessType, BusinessType.generalPos);
+        expect(repo.state.shop.generalPosUseTables, isFalse);
+      },
+    );
+
+    testWidgets(
+      'clearSampleData banner remains visible when only qrMenuItems has sample '
+      'items and displays QR menu count',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final repo = _buildRepo(fixedNow: fixedNow)
+          ..update((s) {
+            s.packages.removeWhere((p) => p.isSample);
+            s.addons.removeWhere((a) => a.isSample);
+            s.tables.removeWhere((t) => t.isSample);
+            s.qrMenuItems
+              ..clear()
+              ..addAll(const <QrMenuItem>[
+                QrMenuItem(
+                  id: 'qr-s1',
+                  name: 'หมูสามชั้นตัวอย่าง',
+                  isSample: true,
+                ),
+                QrMenuItem(
+                  id: 'qr-s2',
+                  name: 'เนื้อริบอายตัวอย่าง',
+                  isSample: true,
+                ),
+              ]);
+          });
+
+        await tester.pumpWidget(_wrapApp(SetupPage(repo: repo)));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('setup-clear-sample-btn')),
+          findsOneWidget,
+        );
+        expect(find.text('ข้อมูลตัวอย่างในร้าน (2 รายการ)'), findsOneWidget);
+        expect(find.text('2 เมนู QR'), findsOneWidget);
+
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('setup-clear-sample-btn')),
+        );
+        await tester.tap(find.byKey(const ValueKey('setup-clear-sample-btn')));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('2 เมนู QR'), findsWidgets);
+        await tester.tap(
+          find.byKey(const ValueKey('setup-clear-sample-confirm-yes-btn')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(repo.state.qrMenuItems.any((m) => m.isSample), isFalse);
+        expect(
+          find.byKey(const ValueKey('setup-clear-sample-btn')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'SetupNavSidebar wraps cleanly at 1280x800 in buffet_qr mode without '
+      'clipping suppliers tab',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final repo = _buildRepo(fixedNow: fixedNow)
+          ..update(
+            (s) =>
+                s.shop = s.shop.copyWith(businessType: BusinessType.buffetQr),
+          );
+
+        await tester.pumpWidget(_wrapApp(SetupPage(repo: repo)));
+        await tester.pumpAndSettle();
+
+        final suppliersTab = find.byKey(const ValueKey('setup-tab-suppliers'));
+        expect(suppliersTab, findsOneWidget);
+        final rect = tester.getRect(suppliersTab);
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(1280));
+        expect(find.byKey(const ValueKey('setup-tab-qrMenu')), findsOneWidget);
+      },
+    );
   });
 }

@@ -61,6 +61,7 @@ OpenTableState openOrAdd(
   String timing,
   String pkgId,
   String? notes, {
+  String? sessionId,
   DateTime? now,
 }) {
   final current = now ?? DateTime.now();
@@ -70,6 +71,7 @@ OpenTableState openOrAdd(
       (st.openTables[table.id] = OpenTableState(
         openedAt: current.toUtc().toIso8601String(),
         packageId: pkgId,
+        sessionId: sessionId,
         timing: timing,
         notes: notes ?? '',
       ));
@@ -88,10 +90,20 @@ void sendRound(
   String timing,
   String pkgId,
   String? notes, {
+  String? sessionId,
   DateTime? now,
 }) {
   final current = now ?? DateTime.now();
-  final o = openOrAdd(st, table, cart, timing, pkgId, notes, now: current);
+  final o = openOrAdd(
+    st,
+    table,
+    cart,
+    timing,
+    pkgId,
+    notes,
+    sessionId: sessionId,
+    now: current,
+  );
   o.rounds.add(newRound(cart, me, now: current));
   takeStock(st, cart.ad);
 }
@@ -172,11 +184,22 @@ CalculatedOrder settle(
   BankAccountItem? bankAccount,
   String? notes,
   String? rounding,
+  String? sessionId,
   DateTime? now,
 }) {
   final current = now ?? DateTime.now();
-  final o = openOrAdd(st, table, cart, timing, pkgId, notes, now: current);
+  final o = openOrAdd(
+    st,
+    table,
+    cart,
+    timing,
+    pkgId,
+    notes,
+    sessionId: sessionId,
+    now: current,
+  );
   final pkg = st.packages.where((p) => p.id == o.packageId).firstOrNull;
+  final qrExtra = qrExtraLinesForOpenTable(st, o, tableId: table.id);
 
   final CalculatedOrder order;
   if (o.timing == 'after') {
@@ -184,9 +207,21 @@ CalculatedOrder settle(
       o.rounds.add(newRound(cart, me, now: current));
       takeStock(st, cart.ad);
     }
-    order = orderOf(st, pkg, tableTotals(o), roundingOverride: rounding);
+    order = orderOf(
+      st,
+      pkg,
+      tableTotals(o),
+      extraLines: qrExtra,
+      roundingOverride: rounding,
+    );
   } else {
-    order = orderOf(st, pkg, cart, roundingOverride: rounding);
+    order = orderOf(
+      st,
+      pkg,
+      cart,
+      extraLines: qrExtra,
+      roundingOverride: rounding,
+    );
     takeStock(st, cart.ad);
   }
 
@@ -210,6 +245,20 @@ CalculatedOrder settle(
     o
       ..rounds = <TableRound>[]
       ..adjusts = <TableAdjustment>[];
+  }
+  if (qrExtra.isNotEmpty) {
+    final sid = o.sessionId;
+    final hasSession = sid != null && sid.isNotEmpty;
+    for (var i = 0; i < st.qrOrders.length; i++) {
+      final ord = st.qrOrders[i];
+      if (ord.status == 'cancelled' || ord.settledBillId != null) continue;
+      final matches = hasSession
+          ? ord.sessionId == sid
+          : ord.tableId == table.id;
+      if (!matches) continue;
+      if (!ord.items.any((l) => l.priceExtra > 0 && l.qty > 0)) continue;
+      st.qrOrders[i] = ord.copyWith(settledBillId: billId);
+    }
   }
   return order;
 }

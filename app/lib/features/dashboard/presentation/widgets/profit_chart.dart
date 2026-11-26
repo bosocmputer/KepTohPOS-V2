@@ -129,6 +129,39 @@ class ProfitChart extends StatelessWidget {
   }
 }
 
+/// Computes the 3 positive Y-axis tick values and formatted baht labels for
+/// [ProfitChart], guaranteeing distinct non-zero labels even when all days are
+/// zero or unclosed.
+@visibleForTesting
+({double maxVal, double minVal, List<(double value, String label)> ticks})
+computeProfitChartAxis(
+  List<LedgerDaySummary> days, {
+  required bool showNetProfit,
+}) {
+  var maxVal = 0.0;
+  var minVal = 0.0;
+  for (final d in days) {
+    final v = (showNetProfit ? d.netProfit : d.profit) ?? 0.0;
+    if (v > maxVal) maxVal = v;
+    if (v < minVal) minVal = v;
+  }
+  if (maxVal == 0.0) {
+    maxVal = 30000.0;
+  } else if (maxVal < 300.0) {
+    maxVal = 300.0;
+  }
+  final seenLabels = <String>{'0'};
+  final ticks = <(double, String)>[];
+  for (final k in const <int>[1, 2, 3]) {
+    final v = maxVal * k / 3;
+    final label = fmtBaht(v);
+    if (seenLabels.add(label)) {
+      ticks.add((v, label));
+    }
+  }
+  return (maxVal: maxVal, minVal: minVal, ticks: ticks);
+}
+
 class _ProfitChartPainter extends CustomPainter {
   const new({
     required this.days,
@@ -155,13 +188,9 @@ class _ProfitChartPainter extends CustomPainter {
     const bottom = 28.0;
     const left = 8.0;
 
-    var maxVal = 100.0;
-    var minVal = 0.0;
-    for (final d in days) {
-      final v = _valOf(d) ?? 0.0;
-      if (v > maxVal) maxVal = v;
-      if (v < minVal) minVal = v;
-    }
+    final axis = computeProfitChartAxis(days, showNetProfit: showNetProfit);
+    final maxVal = axis.maxVal;
+    final minVal = axis.minVal;
 
     double yOf(double v) =>
         top + (maxVal - v) / (maxVal - minVal) * (h - top - bottom);
@@ -171,13 +200,12 @@ class _ProfitChartPainter extends CustomPainter {
       ..color = tokens.line
       ..strokeWidth = 1;
 
-    // 3 dashed grid lines + right-aligned numbers
-    for (final k in const <int>[1, 2, 3]) {
-      final v = maxVal * k / 3;
+    // 3 dashed grid lines + distinct right-aligned numbers
+    for (final (v, label) in axis.ticks) {
       final y = yOf(v);
       _drawDashedLine(canvas, Offset(0, y), Offset(w, y), axisPaint);
       final tp = TextPainter(
-        text: TextSpan(text: fmtBaht(v), style: labelStyle),
+        text: TextSpan(text: label, style: labelStyle),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, Offset(w - 4 - tp.width, y - tp.height - 2));

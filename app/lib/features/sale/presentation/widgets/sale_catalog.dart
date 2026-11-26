@@ -1,3 +1,4 @@
+import 'package:app/core/media/menu_item_image.dart';
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/utils/formatters.dart';
 import 'package:app/core/widgets/widgets.dart';
@@ -131,7 +132,10 @@ class SaleAddonsGrid extends StatelessWidget {
                 child: ProductCard(
                   key: ValueKey('addon-card-${x.id}'),
                   name: x.name,
-                  icon: AppIcons.forCategory(x.category),
+                  category: x.category,
+                  imageUrl: x.imageUrl,
+                  iconData: menuCategoryIcon(x.category, x.name),
+                  showCategoryPill: false,
                   imageHeight: 60,
                   price: x.price,
                   stock: x.stock,

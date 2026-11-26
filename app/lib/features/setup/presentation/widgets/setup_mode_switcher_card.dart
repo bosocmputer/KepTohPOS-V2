@@ -72,25 +72,21 @@ class SetupModeSwitcherCard extends StatefulWidget {
 
 class _SetupModeSwitcherCardState extends State<SetupModeSwitcherCard> {
   late BusinessType _selected = widget.posState.shop.businessType;
-  late bool _useTables = widget.posState.shop.generalPosUseTables;
 
   @override
   void didUpdateWidget(covariant SetupModeSwitcherCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     final oldShop = oldWidget.posState.shop;
     final newShop = widget.posState.shop;
-    if (oldShop.businessType != newShop.businessType ||
-        oldShop.generalPosUseTables != newShop.generalPosUseTables) {
+    if (oldShop.businessType != newShop.businessType) {
       _selected = newShop.businessType;
-      _useTables = newShop.generalPosUseTables;
     }
   }
 
   bool get _hasChanges {
     final shop = widget.posState.shop;
     if (_selected != shop.businessType) return true;
-    if (_selected == BusinessType.generalPos &&
-        _useTables != shop.generalPosUseTables) {
+    if (_selected == BusinessType.generalPos && shop.generalPosUseTables) {
       return true;
     }
     return false;
@@ -125,7 +121,9 @@ class _SetupModeSwitcherCardState extends State<SetupModeSwitcherCard> {
     final samplePackages = s.packages.where((p) => p.isSample).length;
     final sampleAddons = s.addons.where((a) => a.isSample).length;
     final sampleTables = s.tables.where((tb) => tb.isSample).length;
-    final sampleTotal = samplePackages + sampleAddons + sampleTables;
+    final sampleQrItems = s.qrMenuItems.where((m) => m.isSample).length;
+    final sampleTotal =
+        samplePackages + sampleAddons + sampleTables + sampleQrItems;
 
     return SetupCard(
       key: const ValueKey('setup-mode-switcher-card'),
@@ -162,10 +160,8 @@ class _SetupModeSwitcherCardState extends State<SetupModeSwitcherCard> {
                 icon: 'check',
                 loading: widget.isSaving,
                 disabled: isLocked || widget.isSaving || !_hasChanges,
-                onPressed: () => widget.onRequestSwitchMode(
-                  _selected,
-                  useTables: _selected == BusinessType.generalPos && _useTables,
-                ),
+                onPressed: () =>
+                    widget.onRequestSwitchMode(_selected, useTables: false),
               ),
             ],
           ),
@@ -285,13 +281,27 @@ class _SetupModeSwitcherCardState extends State<SetupModeSwitcherCard> {
           ),
           if (_selected == BusinessType.generalPos) ...[
             const SizedBox(height: AppDimensions.space3),
-            AppSwitch(
-              key: const ValueKey('setup-general-use-tables-switch'),
-              value: _useTables,
-              label: 'เปิดใช้งานผังโต๊ะ (สำหรับร้านนั่งทาน)',
-              onChanged: isLocked || widget.isSaving
-                  ? null
-                  : (v) => setState(() => _useTables = v),
+            Container(
+              key: const ValueKey('setup-general-tables-info-note'),
+              padding: const EdgeInsets.all(AppDimensions.space3),
+              decoration: BoxDecoration(
+                color: t.surface2,
+                borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+                border: Border.all(color: t.line),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppIcon('alert', size: AppDimensions.iconSm, color: t.muted),
+                  const SizedBox(width: AppDimensions.space2),
+                  Expanded(
+                    child: Text(
+                      'โหมดผังโต๊ะสำหรับร้านอาหารตามสั่งจะเปิดให้ใช้งานเมื่อรองรับโต๊ะไม่ผูกแพ็กเกจบุฟเฟต์ (ขณะนี้ขายผ่านหน้าขายด่วน /pos)',
+                      style: tt.bodySmall?.copyWith(color: t.muted),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
           if (sampleTotal > 0) ...[
@@ -326,6 +336,7 @@ class _SetupModeSwitcherCardState extends State<SetupModeSwitcherCard> {
                           samplePackages,
                           sampleAddons,
                           sampleTables,
+                          sampleQrItems,
                         ),
                         style: tt.bodySmall?.copyWith(color: t.muted),
                       ),
@@ -349,11 +360,12 @@ class _SetupModeSwitcherCardState extends State<SetupModeSwitcherCard> {
     );
   }
 
-  String _sampleSummary(int pkg, int addons, int tables) {
+  String _sampleSummary(int pkg, int addons, int tables, int qrItems) {
     final parts = <String>[
       if (pkg > 0) 'แพ็กเกจ $pkg รายการ',
       if (addons > 0) 'เมนู/สินค้า $addons รายการ',
       if (tables > 0) 'โต๊ะ $tables โต๊ะ',
+      if (qrItems > 0) '$qrItems เมนู QR',
     ];
     return parts.join(' · ');
   }

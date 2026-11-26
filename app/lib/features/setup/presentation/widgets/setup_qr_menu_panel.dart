@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/media/menu_item_image.dart';
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/utils/formatters.dart';
 import 'package:app/core/widgets/widgets.dart';
@@ -191,6 +192,14 @@ class _QrMenuRow extends StatelessWidget {
 
     return Row(
       children: [
+        MenuItemImage(
+          imageUrl: item.imageUrl,
+          category: item.category,
+          name: item.name,
+          size: 48,
+          borderRadius: AppDimensions.radiusSm,
+        ),
+        const SizedBox(width: AppDimensions.space3),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

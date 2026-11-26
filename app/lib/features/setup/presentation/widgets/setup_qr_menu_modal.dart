@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/media/menu_image_picker.dart';
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/utils/formatters.dart';
 import 'package:app/core/widgets/widgets.dart';
@@ -37,6 +38,7 @@ class _SetupQrMenuModalState extends State<SetupQrMenuModal> {
   late String _name;
   late String _category;
   late String _description;
+  late String _imageUrl;
   late Set<String> _selectedPackageIds;
   late String _maxPerRoundText;
   late String _priceExtraText;
@@ -55,6 +57,7 @@ class _SetupQrMenuModalState extends State<SetupQrMenuModal> {
       _name = it.name;
       _category = it.category;
       _description = it.description;
+      _imageUrl = it.imageUrl;
       _selectedPackageIds = Set<String>.from(it.packageIds);
       _maxPerRoundText = it.maxPerRound.toString();
       _priceExtraText = it.priceExtra == 0 ? '0' : bahtInputText(it.priceExtra);
@@ -68,6 +71,7 @@ class _SetupQrMenuModalState extends State<SetupQrMenuModal> {
           ? existing.first.category
           : _kDefaultQrCategories.first;
       _description = '';
+      _imageUrl = '';
       _selectedPackageIds = <String>{};
       _maxPerRoundText = '5';
       _priceExtraText = '0';
@@ -112,6 +116,7 @@ class _SetupQrMenuModalState extends State<SetupQrMenuModal> {
       name: _name.trim(),
       category: _category.trim().isEmpty ? 'ทั่วไป' : _category.trim(),
       description: _description.trim(),
+      imageUrl: _imageUrl.trim(),
       priceExtra: priceSatang,
       packageIds: orderedPkgIds,
       maxPerRound: maxParsed,
@@ -197,6 +202,17 @@ class _SetupQrMenuModalState extends State<SetupQrMenuModal> {
               value: _description,
               placeholder: 'เช่น สไลซ์บาง เสิร์ฟจานละ 6 ชิ้น',
               onChanged: (v) => setState(() => _description = v),
+            ),
+          ),
+          const SizedBox(height: AppDimensions.space3),
+          Field(
+            label: 'รูปเมนู (ไม่บังคับ)',
+            child: MenuImagePickerField(
+              imageUrl: _imageUrl,
+              shopId: widget.cubit.shopId,
+              category: _category,
+              itemName: _name,
+              onChanged: (url) => setState(() => _imageUrl = url),
             ),
           ),
           const SizedBox(height: AppDimensions.space3),

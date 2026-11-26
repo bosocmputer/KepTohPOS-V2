@@ -53,7 +53,8 @@ class QuickPosState {
       }
       if (q.isNotEmpty &&
           !a.name.toLowerCase().contains(q) &&
-          !a.category.toLowerCase().contains(q)) {
+          !a.category.toLowerCase().contains(q) &&
+          !a.barcode.toLowerCase().contains(q)) {
         return false;
       }
       return true;

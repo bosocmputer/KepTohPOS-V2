@@ -88,6 +88,8 @@ class AddonItem {
     this.active = true,
     this.isSample = false,
     this.modifierGroups = const <ModifierGroup>[],
+    this.imageUrl = '',
+    this.barcode = '',
   });
 
   factory fromJson(Map<String, dynamic> json) {
@@ -107,6 +109,8 @@ class AddonItem {
                 .map(ModifierGroup.fromJson)
                 .toList()
           : const <ModifierGroup>[],
+      imageUrl: ((json['imageUrl'] ?? json['image_url']) as String?) ?? '',
+      barcode: (json['barcode'] as String?) ?? '',
     );
   }
 
@@ -119,6 +123,8 @@ class AddonItem {
   final bool active;
   final bool isSample;
   final List<ModifierGroup> modifierGroups;
+  final String imageUrl;
+  final String barcode;
 
   AddonItem copy() =>
       copyWith(modifierGroups: List<ModifierGroup>.from(modifierGroups));
@@ -133,6 +139,8 @@ class AddonItem {
     bool? active,
     bool? isSample,
     List<ModifierGroup>? modifierGroups,
+    String? imageUrl,
+    String? barcode,
   }) => AddonItem(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -143,6 +151,8 @@ class AddonItem {
     active: active ?? this.active,
     isSample: isSample ?? this.isSample,
     modifierGroups: modifierGroups ?? this.modifierGroups,
+    imageUrl: imageUrl ?? this.imageUrl,
+    barcode: barcode ?? this.barcode,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -156,6 +166,8 @@ class AddonItem {
     if (isSample) 'isSample': true,
     if (modifierGroups.isNotEmpty)
       'modifierGroups': modifierGroups.map((g) => g.toJson()).toList(),
+    'imageUrl': imageUrl,
+    'barcode': barcode,
   };
 }
 

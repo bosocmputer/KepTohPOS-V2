@@ -94,7 +94,9 @@ class SalePeopleSection extends StatelessWidget {
           stepperKey: const ValueKey('people-stepper-c'),
           label: 'เด็ก',
           sub: pkg != null
-              ? '${baht(pkg!.childPrice)} · ${pkg!.childRule}'
+              ? (pkg!.childRule.trim().isEmpty
+                    ? baht(pkg!.childPrice)
+                    : '${baht(pkg!.childPrice)} · ${pkg!.childRule.trim()}')
               : '-',
           value: c,
           onChanged: (v) => onHeadsChanged(c: v),

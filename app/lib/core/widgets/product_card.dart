@@ -1,3 +1,4 @@
+import 'package:app/core/media/menu_item_image.dart';
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/utils/formatters.dart';
 import 'package:app/core/widgets/app_icon.dart';
@@ -14,11 +15,14 @@ class ProductCard extends StatelessWidget {
     required this.price,
     super.key,
     this.category,
+    this.imageUrl = '',
     this.subtitle,
     this.stock,
     this.icon,
+    this.iconData,
     this.imageHeight,
     this.trailingFooter,
+    this.showCategoryPill = true,
     this.selected = false,
     this.onTap,
   });
@@ -26,11 +30,14 @@ class ProductCard extends StatelessWidget {
   final String name;
   final int price;
   final String? category;
+  final String imageUrl;
   final String? subtitle;
   final int? stock;
   final String? icon;
+  final IconData? iconData;
   final double? imageHeight;
   final Widget? trailingFooter;
+  final bool showCategoryPill;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -40,6 +47,8 @@ class ProductCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final outOfStock = stock != null && stock! <= 0;
     final resolvedIcon = icon ?? AppIcons.forCategory(category);
+    final boxHeight = imageHeight ?? AppDimensions.productCardImgH;
+    final hasImage = imageUrl.trim().isNotEmpty;
 
     return Opacity(
       opacity: outOfStock ? 0.5 : 1,
@@ -64,20 +73,47 @@ class ProductCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  height: imageHeight ?? AppDimensions.productCardImgH,
+                  height: boxHeight,
                   decoration: BoxDecoration(
                     color: tokens.surface2,
                     borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
                   ),
                   child: Stack(
                     children: [
-                      Center(
-                        child: AppIcon(
-                          resolvedIcon,
-                          size: AppDimensions.icon2xl,
-                          color: selected ? tokens.primary : tokens.muted,
+                      if (hasImage)
+                        Positioned.fill(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.radiusSm,
+                            ),
+                            child: MenuItemImage(
+                              imageUrl: imageUrl,
+                              category: category ?? '',
+                              name: name,
+                              width: double.infinity,
+                              height: boxHeight,
+                              borderRadius: AppDimensions.radiusSm,
+                            ),
+                          ),
+                        )
+                      else
+                        Center(
+                          child: iconData != null
+                              ? Icon(
+                                  iconData,
+                                  size: AppDimensions.icon2xl,
+                                  color: selected
+                                      ? tokens.primary
+                                      : tokens.muted,
+                                )
+                              : AppIcon(
+                                  resolvedIcon,
+                                  size: AppDimensions.icon2xl,
+                                  color: selected
+                                      ? tokens.primary
+                                      : tokens.muted,
+                                ),
                         ),
-                      ),
                       if (stock != null)
                         Positioned(
                           right: AppDimensions.space2,
@@ -120,7 +156,8 @@ class ProductCard extends StatelessWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      if (trailingFooter == null &&
+                      if (showCategoryPill &&
+                          trailingFooter == null &&
                           category != null &&
                           category!.isNotEmpty)
                         Flexible(

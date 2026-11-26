@@ -50,6 +50,7 @@ CalculatedOrder calcOrder(
   int c,
   int f,
   List<AddonLineInput> addonLines, {
+  List<OrderLineItem> extraLines = const <OrderLineItem>[],
   String? roundingOverride,
 }) {
   final lines = <OrderLineItem>[];
@@ -101,6 +102,11 @@ CalculatedOrder calcOrder(
           cost: l.addon.cost,
         ),
       );
+    }
+  }
+  for (final l in extraLines) {
+    if (l.qty > 0) {
+      lines.add(l);
     }
   }
   final subtotal = lines.fold<int>(0, (sum, l) => sum + l.qty * l.price);
@@ -170,11 +176,81 @@ TableTotals mergeTotals(TableTotals x, TableTotals y) {
 bool totalsEmpty(TableTotals t) =>
     (t.a + t.c + t.f) == 0 && !t.ad.values.any((q) => q > 0);
 
+/// Aggregates unsettled, non-cancelled QR order lines with `priceExtra > 0`
+/// for open table [o], matching SQL `settle_bill` grouping and ordering.
+List<OrderLineItem> qrExtraLinesForOpenTable(
+  PosState s,
+  OpenTableState o, {
+  String? tableId,
+}) {
+  var resolvedTableId = tableId;
+  if (resolvedTableId == null || resolvedTableId.isEmpty) {
+    for (final entry in s.openTables.entries) {
+      if (identical(entry.value, o)) {
+        resolvedTableId = entry.key;
+        break;
+      }
+    }
+  }
+  final sid = o.sessionId;
+  final hasSession = sid != null && sid.isNotEmpty;
+  final grouped =
+      <(String, String, int), ({String id, String name, int price, int qty})>{};
+  for (final ord in s.qrOrders) {
+    if (ord.status == 'cancelled' || ord.settledBillId != null) continue;
+    final matches = hasSession
+        ? ord.sessionId == sid
+        : (resolvedTableId != null && ord.tableId == resolvedTableId);
+    if (!matches) continue;
+    for (final line in ord.items) {
+      if (line.priceExtra <= 0 || line.qty <= 0) continue;
+      final key = (line.menuItemId ?? '', line.itemName, line.priceExtra);
+      final existing = grouped[key];
+      if (existing == null) {
+        grouped[key] = (
+          id: line.menuItemId ?? line.id,
+          name: line.itemName,
+          price: line.priceExtra,
+          qty: line.qty,
+        );
+      } else {
+        final id =
+            line.menuItemId ??
+            (line.id.compareTo(existing.id) < 0 ? line.id : existing.id);
+        grouped[key] = (
+          id: id,
+          name: existing.name,
+          price: existing.price,
+          qty: existing.qty + line.qty,
+        );
+      }
+    }
+  }
+  final result =
+      grouped.values
+          .map(
+            (g) => OrderLineItem(
+              type: 'addon',
+              id: g.id,
+              name: g.name,
+              qty: g.qty,
+              price: g.price,
+            ),
+          )
+          .toList()
+        ..sort((a, b) {
+          final cmp = a.name.compareTo(b.name);
+          return cmp != 0 ? cmp : a.price.compareTo(b.price);
+        });
+  return result;
+}
+
 /// Calculates an order for [t] against state [s] (`orderOf`).
 CalculatedOrder orderOf(
   PosState s,
   PackageItem? pkg,
   TableTotals t, {
+  List<OrderLineItem> extraLines = const <OrderLineItem>[],
   String? roundingOverride,
 }) => calcOrder(
   s.shop,
@@ -183,14 +259,15 @@ CalculatedOrder orderOf(
   t.c,
   t.f,
   s.addons.map((x) => AddonLineInput(addon: x, qty: t.ad[x.id] ?? 0)).toList(),
+  extraLines: extraLines,
   roundingOverride: roundingOverride,
 );
 
-/// Returns the unpaid balance for eat-before-paying table [o] (`tableDue`).
-int tableDue(PosState s, OpenTableState o) {
-  if (o.timing != 'after') return 0;
-  final t = tableTotals(o);
-  if (totalsEmpty(t)) return 0;
+/// Returns the unpaid balance for open table [o] (`tableDue`), including any
+/// unsettled QR menu extras (`priceExtra > 0`) in both `before` and `after`
+/// pay timing modes.
+int tableDue(PosState s, OpenTableState o, {String? tableId}) {
+  final qrExtra = qrExtraLinesForOpenTable(s, o, tableId: tableId);
   PackageItem? pkg;
   for (final p in s.packages) {
     if (p.id == o.packageId) {
@@ -198,7 +275,13 @@ int tableDue(PosState s, OpenTableState o) {
       break;
     }
   }
-  return orderOf(s, pkg, t).total;
+  if (o.timing != 'after') {
+    if (qrExtra.isEmpty) return 0;
+    return orderOf(s, pkg, TableTotals(), extraLines: qrExtra).total;
+  }
+  final t = tableTotals(o);
+  if (totalsEmpty(t) && qrExtra.isEmpty) return 0;
+  return orderOf(s, pkg, t, extraLines: qrExtra).total;
 }
 
 /// Computes elapsed time and remaining/overdue status for [o] (`tableTimer`).
