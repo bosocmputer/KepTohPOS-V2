@@ -1,16 +1,23 @@
 {
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+  },
   "permissions": {
     "allow": [
       "Agent",
       "WebSearch",
       "WebFetch",
       "Bash(node --test*)",
+      "Bash(npm ci*)",
       "Bash(npm test*)",
+      "Bash(npm run test*)",
+      "Bash(npm run typecheck*)",
       "Bash(npm run build*)",
       "Bash(npm run lint*)",
       "Bash(npx tsc --noEmit*)",
       "Bash(npx vitest*)",
       "Bash(npx jest*)",
+      "Bash(pnpm install --frozen-lockfile*)",
       "Bash(pnpm test*)",
       "Bash(bun test*)",
       "Bash(go test*)",
@@ -40,6 +47,8 @@
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",
+      "Read(./**/.env)",
+      "Read(./**/.env.*)",
       "Read(./**/*.pem)",
       "Read(./**/*.key)",
       "Read(./**/*.p12)",
@@ -47,6 +56,8 @@
       "Read(./**/*.jks)",
       "Edit(./.env)",
       "Edit(./.env.*)",
+      "Edit(./**/.env)",
+      "Edit(./**/.env.*)",
       "Edit(./**/*.pem)",
       "Edit(./**/*.key)",
       "Edit(./**/*.p12)",
@@ -54,6 +65,8 @@
       "Edit(./**/*.jks)",
       "Write(./.env)",
       "Write(./.env.*)",
+      "Write(./**/.env)",
+      "Write(./**/.env.*)",
       "Write(./**/*.pem)",
       "Write(./**/*.key)",
       "Write(./**/*.p12)",
@@ -80,6 +93,16 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/auto-resume.sh\""
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/auto-resume.sh\" --pre-compact"
           }
         ]
       }

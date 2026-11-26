@@ -3,6 +3,8 @@ CLAUDE.local.md
 .claude/settings.local.json
 TASK_STATE.md
 .agent-last-state.log
+.claude/.telemetry.json*
+.claude/.quota_cache.json*
 node_modules/
 .env
 .env.*
@@ -11,21 +13,5 @@ node_modules/
 *.key
 *.sqlite
 *.db
-.DS_Store
 
-.serena/
-.vscode/
-
-# Agent Guard Telemetry Cache
-.claude/.telemetry.json*
-.claude/.quota_cache.json*
-.playwright-mcp/
-
-# Video automation
-video/node_modules/
-video/.venv/
-video/frames/
-video/snapshots/
-video/verification_frames/
-video/*.tmp*
-
+.claude/.task-state-archive.md
