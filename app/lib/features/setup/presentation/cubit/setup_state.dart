@@ -38,6 +38,16 @@ class SetupState extends Equatable {
       .where((p) => _matches([p.name, p.childRule, p.freeRule]))
       .toList();
 
+  List<QrMenuItem> get filteredQrMenuItems =>
+      posState.qrMenuItems
+          .where((x) => _matches([x.name, x.category, x.description]))
+          .toList()
+        ..sort((a, b) {
+          final byOrder = a.sortOrder.compareTo(b.sortOrder);
+          if (byOrder != 0) return byOrder;
+          return a.name.compareTo(b.name);
+        });
+
   List<AddonItem> get filteredAddons =>
       posState.addons.where((a) => _matches([a.name, a.category])).toList();
 
@@ -109,6 +119,7 @@ class SetupState extends Equatable {
   /// Item count for a given catalog tab ID (`null` for form-only tabs).
   int? itemCountOf(String tabId) => switch (tabId) {
     'packages' => posState.packages.length,
+    'qrMenu' => posState.qrMenuItems.length,
     'addons' => posState.addons.length,
     'ingredients' => posState.ingredients.length,
     'suppliers' => posState.suppliers.length,

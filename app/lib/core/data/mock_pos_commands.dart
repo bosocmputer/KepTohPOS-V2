@@ -10,6 +10,8 @@ mixin MockPosCommands implements PosRepository {
   PosState update(void Function(PosState s) mutator);
 
   int _fullInvoiceSeq = 0;
+  int _mockQrTokenSeq = 0;
+  final Map<String, String> _mockQrTokens = <String, String>{};
 
   @override
   Future<PosState> setTableNotes(String tableId, String notes) async =>
@@ -323,6 +325,53 @@ mixin MockPosCommands implements PosRepository {
       if (palette != null && s.shop.themePalette != palette) {
         s.shop = s.shop.copyWith(themePalette: palette);
       }
+    });
+  }
+
+  @override
+  Future<String> issueTableQrToken(
+    String sessionId, {
+    bool regenerate = false,
+  }) async {
+    if (!regenerate) {
+      final existing = _mockQrTokens[sessionId];
+      if (existing != null) return existing;
+    }
+    final nextSeq = ++_mockQrTokenSeq;
+    final token = 'mock-qr-$sessionId-$nextSeq';
+    _mockQrTokens[sessionId] = token;
+    return token;
+  }
+
+  @override
+  Future<void> updateQrOrderStatus(String orderId, String status) async {
+    const allowed = <String>{'pending', 'preparing', 'served', 'cancelled'};
+    if (!allowed.contains(status)) {
+      throw const PosCommandException('สถานะออเดอร์ไม่ถูกต้อง');
+    }
+    update((s) {
+      final idx = s.qrOrders.indexWhere((o) => o.id == orderId);
+      if (idx < 0) {
+        throw const PosCommandException('ไม่พบออเดอร์ที่ระบุ');
+      }
+      s.qrOrders[idx] = s.qrOrders[idx].copyWith(
+        status: status,
+        updatedAt: DateTime.now().toUtc(),
+      );
+    });
+  }
+
+  @override
+  Future<void> resolveQrServiceRequest(String requestId) async {
+    update((s) {
+      final idx = s.qrServiceRequests.indexWhere((r) => r.id == requestId);
+      if (idx < 0) {
+        throw const PosCommandException('ไม่พบคำขอเรียกพนักงานที่ระบุ');
+      }
+      s.qrServiceRequests[idx] = s.qrServiceRequests[idx].copyWith(
+        status: 'done',
+        resolvedAt: DateTime.now().toUtc(),
+      );
     });
   }
 }

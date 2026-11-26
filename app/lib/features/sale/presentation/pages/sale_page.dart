@@ -5,6 +5,7 @@ import 'package:app/domain/domain.dart';
 import 'package:app/features/sale/presentation/bloc/sale_bloc.dart';
 import 'package:app/features/sale/presentation/widgets/sale_main_content.dart';
 import 'package:app/features/sale/presentation/widgets/sale_modals.dart';
+import 'package:app/features/sale/presentation/widgets/table_qr_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -35,6 +36,18 @@ class _SalePageState extends State<SalePage> {
   String? _removeSelection;
   bool _showCloseConfirm = false;
   bool _showPosSlipModal = false;
+  bool _showTableQrModal = false;
+  bool _showJustOpenedQrPrompt = false;
+  String? _lastTrackedTableId;
+  bool _lastTrackedWasOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = context.read<SaleBloc>().state;
+    _lastTrackedTableId = initial.tableId;
+    _lastTrackedWasOpen = initial.openTable != null;
+  }
 
   @override
   void dispose() {
@@ -61,7 +74,11 @@ class _SalePageState extends State<SalePage> {
               : null,
         );
 
-  Widget _buildMain(SaleState state, DiningTable tb) => SaleMainContent(
+  Widget _buildMain(
+    SaleState state,
+    DiningTable tb, {
+    required bool canShowTableQr,
+  }) => SaleMainContent(
     state: state,
     table: tb,
     onBackToTables: widget.onBackToTables,
@@ -69,6 +86,15 @@ class _SalePageState extends State<SalePage> {
     onRequestOpenShift: widget.onRequestOpenShift,
     onRequestCloseTable: () => setState(() => _showCloseConfirm = true),
     onRequestViewSlip: () => setState(() => _showPosSlipModal = true),
+    onRequestShowTableQr: canShowTableQr
+        ? () => setState(() {
+            _showTableQrModal = true;
+            _showJustOpenedQrPrompt = false;
+          })
+        : null,
+    showJustOpenedQrBanner: canShowTableQr && _showJustOpenedQrPrompt,
+    onDismissJustOpenedQrBanner: () =>
+        setState(() => _showJustOpenedQrPrompt = false),
   );
 
   @override
@@ -76,11 +102,34 @@ class _SalePageState extends State<SalePage> {
     final headerScope = ShellDesktopHeaderScope.maybeOf(context);
     return BlocConsumer<SaleBloc, SaleState>(
       listenWhen: (prev, curr) =>
-          curr.toastMessage.isNotEmpty &&
-          curr.toastMessage != prev.toastMessage,
+          (curr.toastMessage.isNotEmpty &&
+              curr.toastMessage != prev.toastMessage) ||
+          prev.tableId != curr.tableId ||
+          (prev.openTable == null) != (curr.openTable == null),
       listener: (context, state) {
-        showAppToast(context, state.toastMessage);
-        context.read<SaleBloc>().add(const SaleToastCleared());
+        if (state.toastMessage.isNotEmpty) {
+          showAppToast(context, state.toastMessage);
+          context.read<SaleBloc>().add(const SaleToastCleared());
+        }
+        final sameTable = _lastTrackedTableId == state.tableId;
+        final isOpen = state.openTable != null;
+        final useQr = ShopModeProfile.fromShop(state.posState.shop)
+            .useQrSelfOrder;
+        if (!sameTable || !isOpen) {
+          if (_showJustOpenedQrPrompt || _showTableQrModal) {
+            setState(() {
+              _showJustOpenedQrPrompt = false;
+              _showTableQrModal = false;
+            });
+          }
+        } else if (!_lastTrackedWasOpen &&
+            isOpen &&
+            useQr &&
+            state.effectiveTiming == 'after') {
+          setState(() => _showJustOpenedQrPrompt = true);
+        }
+        _lastTrackedTableId = state.tableId;
+        _lastTrackedWasOpen = isOpen;
       },
       builder: (context, state) {
         final tb = state.table;
@@ -95,6 +144,13 @@ class _SalePageState extends State<SalePage> {
             ),
           );
         }
+        final bloc = context.read<SaleBloc>();
+        final useQrSelfOrder = ShopModeProfile.fromShop(state.posState.shop)
+            .useQrSelfOrder;
+        final sessionId = state.openTable != null
+            ? bloc.sessionIdForTable(tb.id)
+            : null;
+        final canShowTableQr = useQrSelfOrder && sessionId != null;
         final desktopHeader = headerScope?.headerBuilder(
           titleWidget: buildSaleTopbarTitle(
             context,
@@ -104,6 +160,17 @@ class _SalePageState extends State<SalePage> {
           ),
           extraActions: <Widget>[
             if (state.openTable != null) ...[
+              if (canShowTableQr)
+                Btn(
+                  key: const ValueKey('topbar-table-qr-btn'),
+                  kind: BtnKind.primary,
+                  icon: 'qr',
+                  label: 'พิมพ์ใบ QR โต๊ะ',
+                  onPressed: () => setState(() {
+                    _showTableQrModal = true;
+                    _showJustOpenedQrPrompt = false;
+                  }),
+                ),
               Btn(
                 key: const ValueKey('topbar-pos-slip-btn'),
                 icon: 'receipt',
@@ -141,7 +208,11 @@ class _SalePageState extends State<SalePage> {
                                   padding: EdgeInsets.all(
                                     AppDimensions.pagePadding(screenW),
                                   ),
-                                  child: _buildMain(state, tb),
+                                  child: _buildMain(
+                                    state,
+                                    tb,
+                                    canShowTableQr: canShowTableQr,
+                                  ),
                                 ),
                               ),
                             ),
@@ -167,7 +238,11 @@ class _SalePageState extends State<SalePage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _buildMain(state, tb),
+                            _buildMain(
+                              state,
+                              tb,
+                              canShowTableQr: canShowTableQr,
+                            ),
                             const SizedBox(height: AppDimensions.space4),
                             _buildPanel(state, fullHeight: false),
                           ],
@@ -201,6 +276,11 @@ class _SalePageState extends State<SalePage> {
     final isSettled = state.settledBill != null;
     final modalBill =
         state.settledBill ?? (_showPosSlipModal ? state.tablePosSlip : null);
+    final openTable = state.openTable;
+    final useQrSelfOrder = ShopModeProfile.fromShop(state.posState.shop)
+        .useQrSelfOrder;
+    final sessionId = openTable != null ? bloc.sessionIdForTable(tb.id) : null;
+    final canShowTableQr = useQrSelfOrder && sessionId != null;
     return [
       if (_showNoteModal)
         NoteModal(
@@ -252,6 +332,13 @@ class _SalePageState extends State<SalePage> {
             tb.id,
             now: state.now,
           ),
+          onShowTableQr: canShowTableQr
+              ? () => setState(() => _showTableQrModal = true)
+              : null,
+          onResolveTableQrUrl: canShowTableQr
+              ? () async =>
+                    buildTableQrUrl(await bloc.issueTableQrToken(sessionId))
+              : null,
           doneLabel:
               isSettled &&
                   state.effectiveTiming == 'after' &&
@@ -293,6 +380,19 @@ class _SalePageState extends State<SalePage> {
             bloc.add(const SaleReceiptDismissed());
             widget.onBackToTables();
           },
+        ),
+      if (_showTableQrModal && canShowTableQr && openTable != null)
+        TableQrModal(
+          shop: state.posState.shop,
+          tableName: tb.name,
+          packageName: state.activePackage?.name ?? '',
+          openedAt: DateTime.tryParse(openTable.openedAt) ?? DateTime.now(),
+          eatUntil: computeTableEatUntil(state.posState, openTable),
+          sessionId: sessionId,
+          fixedNow: state.now,
+          onIssueToken: ({regenerate = false}) =>
+              bloc.issueTableQrToken(sessionId, regenerate: regenerate),
+          onClose: () => setState(() => _showTableQrModal = false),
         ),
     ];
   }

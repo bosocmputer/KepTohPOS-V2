@@ -68,6 +68,8 @@ abstract final class AppIcons {
     'sun': HugeIcons.strokeRoundedSun03,
     'moon': HugeIcons.strokeRoundedMoon02,
     'alert': HugeIcons.strokeRoundedAlertCircle,
+    'kitchen': Icons.soup_kitchen_rounded,
+    'bell': Icons.notifications_active_rounded,
   };
 
   static IconData resolve(String name) =>

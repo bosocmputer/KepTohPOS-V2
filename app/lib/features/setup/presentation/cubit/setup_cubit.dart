@@ -17,10 +17,24 @@ class SetupCubit extends Cubit<SetupState> {
     DateTime Function()? clock,
   }) : _repository = repository,
        _clock = clock ?? (() => now ?? DateTime.now()),
-       super(SetupState(posState: repository.state, activeTab: initialTab)) {
+       super(
+         SetupState(
+           posState: repository.state,
+           activeTab:
+               initialTab == 'qrMenu' &&
+                   repository.state.shop.businessType != BusinessType.buffetQr
+               ? 'shop'
+               : initialTab,
+         ),
+       ) {
     _sub = _repository.stream.listen((s) {
       if (!isClosed) {
-        emit(state.copyWith(posState: s));
+        final nextTab =
+            state.activeTab == 'qrMenu' &&
+                s.shop.businessType != BusinessType.buffetQr
+            ? 'shop'
+            : state.activeTab;
+        emit(state.copyWith(posState: s, activeTab: nextTab));
       }
     });
   }
@@ -115,9 +129,16 @@ class SetupCubit extends Cubit<SetupState> {
         await _repository.seedBusinessTemplate(businessType);
       }
       if (!isClosed) {
+        final nextPos = _repository.state;
+        final nextTab =
+            state.activeTab == 'qrMenu' &&
+                nextPos.shop.businessType != BusinessType.buffetQr
+            ? 'shop'
+            : state.activeTab;
         emit(
           state.copyWith(
-            posState: _repository.state,
+            posState: nextPos,
+            activeTab: nextTab,
             status: SetupStatus.ready,
             toastMessage: 'เปลี่ยนรูปแบบร้านเรียบร้อย',
           ),
@@ -283,6 +304,194 @@ class SetupCubit extends Cubit<SetupState> {
   Future<SetupCrudResult> upsertExpenseType(ExpenseType item) =>
       _run(_repository.saveExpenseType(item));
 
+  /// Validates and saves a [QrMenuItem] (`addQrMenuItem` /
+  /// `updateQrMenuItem`).
+  Future<SetupCrudResult> upsertQrMenuItem(
+    QrMenuItem item, {
+    required bool isNew,
+  }) async {
+    final name = item.name.trim();
+    if (name.isEmpty) {
+      const res = SetupCrudResult.failure('กรุณากรอกชื่อเมนู');
+      emit(
+        state.copyWith(status: SetupStatus.error, errorMessage: res.message),
+      );
+      return res;
+    }
+    if (item.priceExtra < 0) {
+      const res = SetupCrudResult.failure('ราคาเพิ่มพิเศษต้องไม่ติดลบ');
+      emit(
+        state.copyWith(status: SetupStatus.error, errorMessage: res.message),
+      );
+      return res;
+    }
+    if (item.maxPerRound < 1 || item.maxPerRound > 50) {
+      const res = SetupCrudResult.failure(
+        'จำนวนสูงสุดต่อรอบต้องอยู่ระหว่าง 1–50',
+      );
+      emit(
+        state.copyWith(status: SetupStatus.error, errorMessage: res.message),
+      );
+      return res;
+    }
+    final normalized = item.copyWith(
+      name: name,
+      category: item.category.trim().isEmpty ? 'ทั่วไป' : item.category.trim(),
+      description: item.description.trim(),
+      isSample: false,
+    );
+    emit(
+      state.copyWith(
+        status: SetupStatus.saving,
+        errorMessage: '',
+        guardModalMessage: '',
+      ),
+    );
+    try {
+      if (isNew) {
+        await _repository.addQrMenuItem(normalized);
+      } else {
+        await _repository.updateQrMenuItem(normalized);
+      }
+      const res = SetupCrudResult.success('บันทึกเมนูสั่งผ่าน QR เรียบร้อย');
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.ready,
+            toastMessage: res.message,
+          ),
+        );
+      }
+      return res;
+    } on PosCommandException catch (e) {
+      final res = SetupCrudResult.failure(e.message);
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.error,
+            errorMessage: e.message,
+          ),
+        );
+      }
+      return res;
+    } on Object {
+      const res = SetupCrudResult.failure(
+        'ไม่สามารถบันทึกเมนูสั่งผ่าน QR ได้ กรุณาลองใหม่',
+      );
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.error,
+            errorMessage: res.message,
+          ),
+        );
+      }
+      return res;
+    }
+  }
+
+  /// Toggles availability (`มีของ` / `หมด`) of a [QrMenuItem] in one click.
+  Future<SetupCrudResult> toggleQrMenuAvailable(
+    String id, {
+    required bool available,
+  }) async {
+    emit(
+      state.copyWith(
+        status: SetupStatus.saving,
+        errorMessage: '',
+        guardModalMessage: '',
+      ),
+    );
+    try {
+      await _repository.toggleQrMenuAvailable(id, available: available);
+      final msg = available ? 'เปิดเมนู (มีของ) แล้ว' : 'ปิดเมนู (หมด) แล้ว';
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.ready,
+            toastMessage: msg,
+          ),
+        );
+      }
+      return SetupCrudResult.success(msg);
+    } on PosCommandException catch (e) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.error,
+            guardModalMessage: e.message,
+          ),
+        );
+      }
+      return SetupCrudResult.failure(e.message, guard: true);
+    } on Object {
+      const msg = 'ไม่สามารถอัปเดตสถานะเมนูได้ กรุณาลองใหม่';
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.error,
+            guardModalMessage: msg,
+          ),
+        );
+      }
+      return const SetupCrudResult.failure(msg, guard: true);
+    }
+  }
+
+  /// Deletes a [QrMenuItem] by [id].
+  Future<SetupCrudResult> deleteQrMenuItem(String id) async {
+    emit(
+      state.copyWith(
+        status: SetupStatus.saving,
+        errorMessage: '',
+        guardModalMessage: '',
+      ),
+    );
+    try {
+      await _repository.deleteQrMenuItem(id);
+      const res = SetupCrudResult.success('ลบเมนูสั่งผ่าน QR เรียบร้อย');
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.ready,
+            toastMessage: res.message,
+          ),
+        );
+      }
+      return res;
+    } on PosCommandException catch (e) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.error,
+            guardModalMessage: e.message,
+          ),
+        );
+      }
+      return SetupCrudResult.failure(e.message, guard: true);
+    } on Object {
+      const msg = 'ไม่สามารถลบเมนูสั่งผ่าน QR ได้ กรุณาลองใหม่';
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.error,
+            guardModalMessage: msg,
+          ),
+        );
+      }
+      return const SetupCrudResult.failure(msg, guard: true);
+    }
+  }
+
   /// Checks whether deleting [id] in [section] is blocked before showing
   /// confirmation. If blocked, emits `guardModalMessage` and returns `false`.
   bool checkCanDelete({
@@ -308,13 +517,15 @@ class SetupCubit extends Cubit<SetupState> {
     required String section,
     required String id,
     String? currentStaffId,
-  }) => _run(
-    _repository.deleteSetupItem(
-      section: section,
-      id: id,
-      currentStaffId: currentStaffId,
-    ),
-  );
+  }) => section == 'qrMenu'
+      ? deleteQrMenuItem(id)
+      : _run(
+          _repository.deleteSetupItem(
+            section: section,
+            id: id,
+            currentStaffId: currentStaffId,
+          ),
+        );
 
   /// Resets 30-day demo transactions while preserving catalog setup.
   Future<SetupCrudResult> resetDemoTransactions() =>

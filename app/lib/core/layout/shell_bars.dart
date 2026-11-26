@@ -219,18 +219,21 @@ class MobileBottomNavBar extends StatelessWidget {
     required this.onOpenMore,
     super.key,
     this.modeProfile,
+    this.badges = const <String, int>{},
   });
   final List<AppViewSpec> allowedViews;
   final String activeViewId;
   final ValueChanged<String> onSelectView;
   final VoidCallback onOpenMore;
   final ShopModeProfile? modeProfile;
+  final Map<String, int> badges;
 
   Widget _item(BuildContext context, AppViewSpec? v, bool moreSel) {
     final t = context.tokens;
     final sel = v != null ? v.id == activeViewId : moreSel;
     final rad = BorderRadius.circular(AppDimensions.radiusMd);
     final fg = sel ? t.onPrimary : t.sideInk;
+    final badgeCount = v != null ? (badges[v.id] ?? 0) : 0;
     return Expanded(
       child: Material(
         key: ValueKey('bottom-nav-${v?.id ?? "more"}'),
@@ -244,10 +247,55 @@ class MobileBottomNavBar extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppIcon(
-                  v?.icon ?? 'menu',
-                  size: AppDimensions.iconLg,
-                  color: fg,
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    AppIcon(
+                      v?.icon ?? 'menu',
+                      size: AppDimensions.iconLg,
+                      color: fg,
+                    ),
+                    if (v != null && badgeCount > 0)
+                      Positioned(
+                        right: -10,
+                        top: -6,
+                        child: Container(
+                          key: ValueKey('bottom-nav-badge-${v.id}'),
+                          constraints: const BoxConstraints(
+                            minWidth: 18,
+                            minHeight: 18,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: sel ? t.onPrimary : t.danger,
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.radiusPill,
+                            ),
+                            border: Border.all(
+                              color: sel ? t.primary : t.side,
+                              width: 1.5,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            badgeCount > 99 ? '99+' : '$badgeCount',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: sel ? t.primary : AppRawTokens.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.1,
+                                  fontFeatures: const <FontFeature>[
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 4),
                 Text(

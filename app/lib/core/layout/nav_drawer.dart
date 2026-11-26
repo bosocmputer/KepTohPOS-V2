@@ -26,6 +26,7 @@ class NavPanel extends StatelessWidget {
     this.onLogout,
     this.seesCosts = true,
     this.modeProfile,
+    this.badges = const <String, int>{},
   });
 
   final String activeViewId;
@@ -43,6 +44,9 @@ class NavPanel extends StatelessWidget {
 
   /// Active shop mode profile; defaults to classic buffet when omitted.
   final ShopModeProfile? modeProfile;
+
+  /// Optional per-view numeric badges keyed by view ID (e.g. `'kitchen'`).
+  final Map<String, int> badges;
 
   ThemeCubit? _maybeThemeCubit(BuildContext context) {
     try {
@@ -103,6 +107,7 @@ class NavPanel extends StatelessWidget {
                         icon: v.icon,
                         label: v.label,
                         selected: v.id == baseId,
+                        badgeCount: badges[v.id] ?? 0,
                         onTap: () => onSelectView(v.id),
                       ),
                     if (kDebugMode)

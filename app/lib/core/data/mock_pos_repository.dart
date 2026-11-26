@@ -221,6 +221,10 @@ class MockPosRepository
   Future<void> signOutStaff() async => setSessionStaffId(null);
 
   @override
+  String? sessionIdForTable(String tableId) =>
+      _state.openTables.containsKey(tableId) ? 'mock-session-$tableId' : null;
+
+  @override
   String newBillId(DateTime now) {
     _billSeq = (_billSeq + 1) & 0xFFFFF;
     return 'b${now.millisecondsSinceEpoch.toRadixString(36)}$_billSeq';

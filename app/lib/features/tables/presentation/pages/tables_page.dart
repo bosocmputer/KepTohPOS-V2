@@ -3,6 +3,7 @@ import 'package:app/core/utils/formatters.dart';
 import 'package:app/core/widgets/widgets.dart';
 import 'package:app/domain/domain.dart';
 import 'package:app/features/sale/presentation/widgets/sale_receipt_modal.dart';
+import 'package:app/features/sale/presentation/widgets/table_qr_modal.dart';
 import 'package:app/features/tables/presentation/cubit/tables_cubit.dart';
 import 'package:app/features/tables/presentation/widgets/tables_zone_section.dart';
 import 'package:flutter/material.dart';
@@ -70,6 +71,32 @@ class _TablesPageState extends State<TablesPage> {
   }
 
   String? _slipTableId;
+  String? _qrTableId;
+
+  Widget? _buildTableQrOverlay(TablesCubit cubit, TablesState state) {
+    final tableId = _qrTableId;
+    if (tableId == null) return null;
+    final tb = state.posState.tables.where((x) => x.id == tableId).firstOrNull;
+    final openTable = state.posState.openTables[tableId];
+    final sessionId = cubit.sessionIdForTable(tableId);
+    if (tb == null || openTable == null || sessionId == null) return null;
+    final pkg = state.posState.packages
+        .where((p) => p.id == openTable.packageId)
+        .firstOrNull;
+    final openedAt = DateTime.tryParse(openTable.openedAt) ?? DateTime.now();
+    return TableQrModal(
+      shop: state.posState.shop,
+      tableName: tb.name,
+      packageName: pkg?.name ?? '',
+      openedAt: openedAt,
+      eatUntil: computeTableEatUntil(state.posState, openTable),
+      sessionId: sessionId,
+      fixedNow: state.now,
+      onIssueToken: ({regenerate = false}) =>
+          cubit.issueTableQrToken(sessionId, regenerate: regenerate),
+      onClose: () => setState(() => _qrTableId = null),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +111,14 @@ class _TablesPageState extends State<TablesPage> {
         final pagePad = AppDimensions.pagePadding(screenW);
         final slip = _slipTableId != null
             ? cubit.tablePosSlip(_slipTableId!)
+            : null;
+        final useQrSelfOrder = ShopModeProfile.fromShop(state.posState.shop)
+            .useQrSelfOrder;
+        final slipSessionId = _slipTableId != null
+            ? cubit.sessionIdForTable(_slipTableId!)
+            : null;
+        final qrOverlay = useQrSelfOrder
+            ? _buildTableQrOverlay(cubit, state)
             : null;
         final defaultStaff = state.posState.staff.firstOrNull;
 
@@ -215,6 +250,9 @@ class _TablesPageState extends State<TablesPage> {
                         onSelectTable: widget.onSelectTable,
                         onViewSlip: (tableId) =>
                             setState(() => _slipTableId = tableId),
+                        onShowQr: useQrSelfOrder
+                            ? (tableId) => setState(() => _qrTableId = tableId)
+                            : null,
                       ),
                       const SizedBox(height: AppDimensions.space5),
                     ],
@@ -233,6 +271,14 @@ class _TablesPageState extends State<TablesPage> {
                   _slipTableId!,
                   now: state.now,
                 ),
+                onShowTableQr: useQrSelfOrder && slipSessionId != null
+                    ? () => setState(() => _qrTableId = _slipTableId)
+                    : null,
+                onResolveTableQrUrl: useQrSelfOrder && slipSessionId != null
+                    ? () async => buildTableQrUrl(
+                        await cubit.issueTableQrToken(slipSessionId),
+                      )
+                    : null,
                 onVoid: defaultStaff == null
                     ? null
                     : (reason) => _runSlipAction(
@@ -252,6 +298,7 @@ class _TablesPageState extends State<TablesPage> {
                 ),
                 onDone: () => setState(() => _slipTableId = null),
               ),
+            ?qrOverlay,
           ],
         );
       },

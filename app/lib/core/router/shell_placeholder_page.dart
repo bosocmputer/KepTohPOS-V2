@@ -10,6 +10,7 @@ import 'package:app/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:app/features/bills/presentation/cubit/bills_cubit.dart';
 import 'package:app/features/bills/presentation/pages/bills_page.dart';
 import 'package:app/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:app/features/kitchen/presentation/cubit/kitchen_cubit.dart';
 import 'package:app/features/reports/presentation/pages/reports_page.dart';
 import 'package:app/features/sale/presentation/pages/sale_page.dart';
 import 'package:app/features/setup/presentation/cubit/setup_cubit.dart';
@@ -91,6 +92,7 @@ class _ShellPlaceholderPageState extends State<ShellPlaceholderPage> {
     existingDash: _maybe<DashboardCubit>(context, watch: false),
     existingRep: _maybe<ReportsCubit>(context, watch: false),
     existingSetup: _maybe<SetupCubit>(context, watch: false),
+    existingKitchen: _maybe<KitchenCubit>(context, watch: false),
     builder: _buildShell,
   );
 
@@ -102,6 +104,7 @@ class _ShellPlaceholderPageState extends State<ShellPlaceholderPage> {
     final shiftBloc = m<ShiftBloc>();
     final tablesCubit = m<TablesCubit>(w: viewId == 'tables');
     final billsCubit = m<BillsCubit>(w: viewId == 'bills');
+    final kitchenCubit = m<KitchenCubit>(w: viewId == 'kitchen');
     final stockCubit = m<StockCubit>(w: viewId == 'stock');
     final stockCountBloc = m<StockCountBloc>(w: viewId == 'stock');
     final dashCubit = m<DashboardCubit>(w: viewId == 'dashboard');
@@ -195,6 +198,7 @@ class _ShellPlaceholderPageState extends State<ShellPlaceholderPage> {
         existingDash: dashCubit,
         existingRep: repCubit,
         existingSetup: setupCubit,
+        existingKitchen: kitchenCubit,
         modeProfile: modeProfile,
       );
     }

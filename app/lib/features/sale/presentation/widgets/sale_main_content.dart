@@ -55,6 +55,9 @@ class SaleMainContent extends StatelessWidget {
     super.key,
     this.onRequestOpenShift,
     this.onRequestViewSlip,
+    this.onRequestShowTableQr,
+    this.showJustOpenedQrBanner = false,
+    this.onDismissJustOpenedQrBanner,
   });
 
   final SaleState state;
@@ -64,6 +67,9 @@ class SaleMainContent extends StatelessWidget {
   final VoidCallback onRequestCloseTable;
   final VoidCallback? onRequestOpenShift;
   final VoidCallback? onRequestViewSlip;
+  final VoidCallback? onRequestShowTableQr;
+  final bool showJustOpenedQrBanner;
+  final VoidCallback? onDismissJustOpenedQrBanner;
 
   @override
   Widget build(BuildContext context) {
@@ -127,6 +133,56 @@ class SaleMainContent extends StatelessWidget {
               ),
           ],
         ),
+        if (o != null &&
+            showJustOpenedQrBanner &&
+            onRequestShowTableQr != null &&
+            ShopModeProfile.fromShop(s.shop).useQrSelfOrder) ...[
+          const SizedBox(height: 12),
+          Container(
+            key: const ValueKey('just-opened-qr-banner'),
+            padding: const EdgeInsets.all(AppDimensions.space3),
+            decoration: BoxDecoration(
+              color: t.primarySoft,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+              border: Border.all(color: t.primary),
+            ),
+            child: Row(
+              children: [
+                AppIcon('qr', color: t.primaryInk),
+                const SizedBox(width: AppDimensions.space2_5),
+                Expanded(
+                  child: Text(
+                    'เปิดโต๊ะ ${table.name} แล้ว — '
+                    'พิมพ์ใบ QR โต๊ะให้ลูกค้าสแกนสั่งอาหารได้เลย',
+                    style: tt.bodySmall?.copyWith(
+                      color: t.primaryInk,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppDimensions.space2),
+                Btn(
+                  key: const ValueKey('opened-table-qr-btn'),
+                  kind: BtnKind.primary,
+                  size: BtnSize.sm,
+                  icon: 'qr',
+                  label: 'พิมพ์ใบ QR โต๊ะ',
+                  onPressed: onRequestShowTableQr,
+                ),
+                if (onDismissJustOpenedQrBanner != null) ...[
+                  const SizedBox(width: AppDimensions.space1),
+                  Btn(
+                    kind: BtnKind.ghost,
+                    size: BtnSize.sm,
+                    icon: 'x',
+                    semanticLabel: 'ปิดแถบแจ้งเตือน QR โต๊ะ',
+                    onPressed: onDismissJustOpenedQrBanner,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
         if (o != null) ...[
           const SizedBox(height: 12),
           _OccupiedTableBanner(
@@ -134,6 +190,7 @@ class SaleMainContent extends StatelessWidget {
             o,
             onRequestCloseTable,
             onRequestViewSlip: onRequestViewSlip,
+            onRequestShowTableQr: onRequestShowTableQr,
           ),
         ],
         if (!hasShift) ...[
@@ -203,11 +260,13 @@ class _OccupiedTableBanner extends StatelessWidget {
     this.openTable,
     this.onRequestCloseTable, {
     this.onRequestViewSlip,
+    this.onRequestShowTableQr,
   });
   final SaleState state;
   final OpenTableState openTable;
   final VoidCallback onRequestCloseTable;
   final VoidCallback? onRequestViewSlip;
+  final VoidCallback? onRequestShowTableQr;
 
   @override
   Widget build(BuildContext context) {
@@ -253,6 +312,16 @@ class _OccupiedTableBanner extends StatelessWidget {
                     ? PillTone.orange
                     : PillTone.green,
               ),
+              if (onRequestShowTableQr != null &&
+                  ShopModeProfile.fromShop(state.posState.shop).useQrSelfOrder)
+                Btn(
+                  key: const ValueKey('banner-table-qr-btn'),
+                  kind: BtnKind.primary,
+                  size: BtnSize.sm,
+                  icon: 'qr',
+                  label: 'พิมพ์ใบ QR โต๊ะ',
+                  onPressed: onRequestShowTableQr,
+                ),
               if (onRequestViewSlip != null)
                 Btn(
                   key: const ValueKey('banner-pos-slip-btn'),

@@ -10,6 +10,8 @@ import 'package:app/features/auth/presentation/pages/login_page.dart';
 import 'package:app/features/bills/presentation/cubit/bills_cubit.dart';
 import 'package:app/features/bills/presentation/pages/bills_page.dart';
 import 'package:app/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:app/features/kitchen/presentation/cubit/kitchen_cubit.dart';
+import 'package:app/features/kitchen/presentation/pages/kitchen_page.dart';
 import 'package:app/features/pos/presentation/pages/pos_page.dart';
 import 'package:app/features/reports/presentation/pages/reports_page.dart';
 import 'package:app/features/setup/presentation/cubit/setup_cubit.dart';
@@ -151,12 +153,17 @@ Widget wrapViewScope({
   required ReportsCubit? existingRep,
   required WidgetBuilder builder,
   SetupCubit? existingSetup,
+  KitchenCubit? existingKitchen,
 }) {
   if (repo == null) return Builder(builder: builder);
   final providers = [
     if (viewId == 'bills' && existingBills == null)
       BlocProvider(
         create: (_) => BillsCubit(repo, now: now, initialDate: billsDate),
+      ),
+    if (viewId == 'kitchen' && existingKitchen == null)
+      BlocProvider(
+        create: (_) => KitchenCubit(repo: repo, now: now),
       ),
     if (viewId == 'stock' && existingStockCubit == null)
       BlocProvider(create: (_) => StockCubit(repo, now: now)),
@@ -216,8 +223,8 @@ List<Widget> buildViewHeaderActions(
     buildReportsMonthDropdown(repCubit),
 ];
 
-/// Builds `/pos`, `/stock`, `/shift`, `/dashboard`, `/reports`, or `/setup`
-/// body.
+/// Builds `/pos`, `/kitchen`, `/stock`, `/shift`, `/dashboard`, `/reports`, or
+/// `/setup` body.
 Widget buildAnalyticsOrPlaceholderBody(
   BuildContext context, {
   required AppViewSpec viewSpec,
@@ -229,6 +236,7 @@ Widget buildAnalyticsOrPlaceholderBody(
   required DashboardCubit? existingDash,
   required ReportsCubit? existingRep,
   SetupCubit? existingSetup,
+  KitchenCubit? existingKitchen,
   ShopModeProfile? modeProfile,
 }) {
   if (viewSpec.id == 'pos') {
@@ -236,6 +244,9 @@ Widget buildAnalyticsOrPlaceholderBody(
       onRequestOpenShift: () => context.go('/shift'),
       onGoSetup: () => context.go('/setup'),
     );
+  }
+  if (viewSpec.id == 'kitchen' && existingKitchen != null) {
+    return const KitchenPage();
   }
   if (viewSpec.id == 'stock' && stockCubit != null) return StockPage(staff: me);
   if (viewSpec.id == 'shift' && shiftBloc != null) {

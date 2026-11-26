@@ -32,6 +32,7 @@ Future<void> printBillWithHub(
   required BillRecord bill,
   bool isCopy = false,
   String? replacesNo,
+  String? tableQrUrl,
 }) async {
   final hub = PrinterHub.instance;
   if (!hub.isReadyToPrint) {
@@ -43,6 +44,7 @@ Future<void> printBillWithHub(
     bill,
     isCopy: isCopy,
     replacesNo: replacesNo,
+    tableQrUrl: tableQrUrl,
   );
   if (!context.mounted) return;
   final doneMsg = bill.isSlipPreview
@@ -99,6 +101,69 @@ Future<void> printQueueTicketWithHub(
         ? 'พิมพ์ใบคิวชงเรียบร้อย'
         : (hub.errorMessage ?? 'พิมพ์ไม่สำเร็จ กรุณาตรวจสอบเครื่องพิมพ์'),
   );
+}
+
+/// Prints a buffet table self-order QR ticket through [PrinterHub.instance],
+/// prompting with [showPrinterHubModal] first if no transport is connected yet.
+Future<bool> printTableQrTicketWithHub(
+  BuildContext context, {
+  required ShopConfig shop,
+  required String tableName,
+  required String packageName,
+  required DateTime openedAt,
+  required String qrUrl,
+  DateTime? eatUntil,
+}) async {
+  final hub = PrinterHub.instance;
+  if (!hub.isReadyToPrint) {
+    await showPrinterHubModal(context, shop: shop);
+    if (!context.mounted || !hub.isReadyToPrint) return false;
+  }
+  final ok = await hub.printTableQrTicket(
+    shop,
+    tableName: tableName,
+    packageName: packageName,
+    openedAt: openedAt,
+    eatUntil: eatUntil,
+    qrUrl: qrUrl,
+  );
+  if (!context.mounted) return ok;
+  showAppToast(
+    context,
+    ok
+        ? 'พิมพ์ QR โต๊ะ $tableName เรียบร้อย'
+        : (hub.errorMessage ?? 'พิมพ์ไม่สำเร็จ กรุณาตรวจสอบเครื่องพิมพ์'),
+  );
+  return ok;
+}
+
+/// Prints a buffet QR kitchen order ticket (`ใบสั่งครัว`) through
+/// [PrinterHub.instance], prompting with [showPrinterHubModal] first if no
+/// transport is connected yet.
+Future<bool> printKitchenTicketWithHub(
+  BuildContext context, {
+  required ShopConfig shop,
+  required String tableName,
+  required QrOrderRecord order,
+}) async {
+  final hub = PrinterHub.instance;
+  if (!hub.isReadyToPrint) {
+    await showPrinterHubModal(context, shop: shop);
+    if (!context.mounted || !hub.isReadyToPrint) return false;
+  }
+  final ok = await hub.printKitchenTicket(
+    shop,
+    tableName: tableName,
+    order: order,
+  );
+  if (!context.mounted) return ok;
+  showAppToast(
+    context,
+    ok
+        ? 'พิมพ์ใบสั่งครัว โต๊ะ $tableName รอบ #${order.orderNo} เรียบร้อย'
+        : (hub.errorMessage ?? 'พิมพ์ไม่สำเร็จ กรุณาตรวจสอบเครื่องพิมพ์'),
+  );
+  return ok;
 }
 
 /// Reusable Printer Hub configuration body used in both [PrinterHubModal] and

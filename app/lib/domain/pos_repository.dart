@@ -296,6 +296,32 @@ abstract class PosRepository implements PosSetupCommands {
   /// Saves the theme mode and/or palette to the shop settings.
   Future<void> saveThemePreference({String? mode, String? palette});
 
+  /// Returns the open server session id for [tableId], or `null` if closed.
+  String? sessionIdForTable(String tableId);
+
+  /// Returns an active guest QR token for [sessionId], or revokes & reissues
+  /// a fresh token when [regenerate] is `true`.
+  Future<String> issueTableQrToken(String sessionId, {bool regenerate = false});
+
+  /// Updates a QR kitchen order's status
+  /// (`pending | preparing | served | cancelled`).
+  Future<void> updateQrOrderStatus(String orderId, String status);
+
+  /// Marks an open QR service request as resolved (`done`).
+  Future<void> resolveQrServiceRequest(String requestId);
+
+  /// Adds a new buffet QR menu item.
+  Future<void> addQrMenuItem(QrMenuItem item);
+
+  /// Updates an existing buffet QR menu item.
+  Future<void> updateQrMenuItem(QrMenuItem item);
+
+  /// Toggles availability of a buffet QR menu item.
+  Future<void> toggleQrMenuAvailable(String id, {required bool available});
+
+  /// Deletes a buffet QR menu item.
+  Future<void> deleteQrMenuItem(String id);
+
   /// Checks [pin] for [staffId] and signs that staff member in when correct.
   Future<PinSignInResult> signInWithPin(String staffId, String pin);
 

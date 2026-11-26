@@ -2,6 +2,7 @@ export 'package:app/domain/business_type.dart';
 export 'package:app/domain/entities.dart';
 export 'package:app/domain/modifier_models.dart';
 export 'package:app/domain/pos_state.dart';
+export 'package:app/domain/qr_ordering_models.dart';
 export 'package:app/domain/record_models.dart';
 export 'package:app/domain/shop_mode_profile.dart';
 export 'package:app/domain/state_models.dart';

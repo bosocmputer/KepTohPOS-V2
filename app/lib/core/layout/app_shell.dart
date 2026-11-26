@@ -2,10 +2,9 @@ import 'package:app/core/layout/nav_drawer.dart';
 import 'package:app/core/layout/shell_bars.dart';
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/widgets/widgets.dart';
-import 'package:app/domain/business_type.dart';
-import 'package:app/domain/roles.dart';
-import 'package:app/domain/shop_mode_profile.dart';
+import 'package:app/domain/domain.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 export 'package:app/core/layout/nav_drawer.dart';
 export 'package:app/core/layout/shell_bars.dart';
@@ -27,6 +26,7 @@ class AppShell extends StatefulWidget {
     this.staffRole = 'owner',
     this.seesCosts = true,
     this.modeProfile,
+    this.posState,
     this.shiftOpenTimeText = '09:00',
     this.shiftStaffName = 'พี่ต้อม (เจ้าของร้าน)',
     this.initialDrawerOpen = false,
@@ -53,6 +53,9 @@ class AppShell extends StatefulWidget {
 
   /// Active shop mode profile; defaults to classic buffet when omitted.
   final ShopModeProfile? modeProfile;
+
+  /// Optional live [PosState] snapshot (overrides ambient [PosRepository]).
+  final PosState? posState;
   final String? shiftOpenTimeText;
   final String? shiftStaffName;
   final bool initialDrawerOpen;
@@ -82,12 +85,45 @@ class _AppShellState extends State<AppShell> {
     widget.onNavigate(viewId);
   }
 
+  PosRepository? _maybeRepo(BuildContext context) {
+    try {
+      return context.read<PosRepository>();
+    } on Object {
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.posState != null) {
+      return _buildWithState(context, widget.posState);
+    }
+    final repo = _maybeRepo(context);
+    if (repo == null) {
+      return _buildWithState(context, null);
+    }
+    return StreamBuilder<PosState>(
+      stream: repo.stream,
+      initialData: repo.state,
+      builder: (context, snapshot) =>
+          _buildWithState(context, snapshot.data ?? repo.state),
+    );
+  }
+
+  Widget _buildWithState(BuildContext context, PosState? posState) {
     final tokens = context.tokens;
     final effectiveMode =
         widget.modeProfile ??
-        ShopModeProfile.forType(BusinessType.buffetClassic);
+        (posState != null
+            ? ShopModeProfile.fromShop(posState.shop)
+            : ShopModeProfile.forType(BusinessType.buffetClassic));
+    final kitchenBadgeCount = effectiveMode.useQrSelfOrder && posState != null
+        ? posState.qrOrders.where((o) => o.status == 'pending').length +
+              posState.qrServiceRequests.where((r) => r.status == 'open').length
+        : 0;
+    final navBadges = kitchenBadgeCount > 0
+        ? <String, int>{'kitchen': kitchenBadgeCount}
+        : const <String, int>{};
     final allowedViews = allowedViewsFor(
       widget.staffRole,
       seesCosts: widget.seesCosts,
@@ -144,39 +180,6 @@ class _AppShellState extends State<AppShell> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (!delegateHeader) buildHeader(),
-                  if (effectiveMode.useQrSelfOrder && hasAccess)
-                    Container(
-                      key: const ValueKey('qr-phase-b-banner'),
-                      padding: EdgeInsets.symmetric(
-                        horizontal: pagePad,
-                        vertical: AppDimensions.space2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tokens.primarySoft,
-                        border: Border(bottom: BorderSide(color: tokens.line)),
-                      ),
-                      child: Row(
-                        children: [
-                          AppIcon(
-                            'qr',
-                            size: AppDimensions.iconSm,
-                            color: tokens.primary,
-                          ),
-                          const SizedBox(width: AppDimensions.space2),
-                          Expanded(
-                            child: Text(
-                              'โหมดสแกน QR สั่งอาหารพร้อมเปิดในอัปเดตถัดไป '
-                              '(Phase B)',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: tokens.ink,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   Expanded(
                     child: hasAccess
                         ? (delegateHeader
@@ -225,6 +228,7 @@ class _AppShellState extends State<AppShell> {
                       allowedViews: allowedViews,
                       activeViewId: widget.activeViewId.split('/').first,
                       modeProfile: effectiveMode,
+                      badges: navBadges,
                       onSelectView: _handleSelectView,
                       onOpenMore: () => setState(() => _drawerOpen = true),
                     ),
@@ -239,6 +243,7 @@ class _AppShellState extends State<AppShell> {
                     staffRole: widget.staffRole,
                     seesCosts: widget.seesCosts,
                     modeProfile: effectiveMode,
+                    badges: navBadges,
                     shiftOpenTimeText: widget.shiftOpenTimeText,
                     shiftStaffName: widget.shiftStaffName,
                     onSelectView: _handleSelectView,

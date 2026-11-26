@@ -43,7 +43,7 @@ const List<_BusinessModeOption> _kOnboardingModes = <_BusinessModeOption>[
     type: BusinessType.buffetQr,
     icon: 'qr',
     title: 'บุฟเฟต์สั่งผ่าน QR',
-    description: 'เปิดโต๊ะปกติได้ทันที · โหมดสแกน QR อัปเดตใน Phase B',
+    description: 'เปิดโต๊ะพิมพ์ QR ให้ลูกค้าสแกนสั่งอาหาร + จอครัวแบบเรียลไทม์',
   ),
 ];
 

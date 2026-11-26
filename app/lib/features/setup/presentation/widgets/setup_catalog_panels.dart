@@ -4,6 +4,7 @@ import 'package:app/core/widgets/widgets.dart';
 import 'package:app/domain/domain.dart';
 import 'package:app/features/setup/presentation/cubit/setup_cubit.dart';
 import 'package:app/features/setup/presentation/widgets/setup_finance_catalog_panels.dart';
+import 'package:app/features/setup/presentation/widgets/setup_qr_menu_panel.dart';
 import 'package:flutter/material.dart';
 
 export 'package:app/features/setup/presentation/widgets/setup_finance_catalog_panels.dart'
@@ -129,6 +130,12 @@ class SetupCatalogPanel extends StatelessWidget {
             ),
           ),
         ],
+      ),
+      'qrMenu' => SetupQrMenuPanel(
+        state: state,
+        cubit: cubit,
+        onOpenEditor: onOpenEditor,
+        onRequestDelete: onRequestDelete,
       ),
       'addons' => CrudSectionShell<AddonItem>(
         title: 'สินค้าขายเสริม · เครื่องดื่ม',

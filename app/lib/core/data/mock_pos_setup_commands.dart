@@ -1,9 +1,9 @@
 import 'package:app/domain/domain.dart';
-import 'package:app/domain/pos_setup_commands.dart';
+import 'package:app/domain/pos_command_exception.dart';
 import 'package:app/domain/setup_shop_ops.dart';
 
-/// In-memory implementation of [PosSetupCommands].
-mixin MockPosSetupCommands implements PosSetupCommands {
+/// In-memory implementation of [PosRepository] setup and QR menu commands.
+mixin MockPosSetupCommands implements PosRepository {
   /// Applies [mutator] to a copy of the state and broadcasts the result.
   PosState update(void Function(PosState s) mutator);
 
@@ -128,5 +128,77 @@ mixin MockPosSetupCommands implements PosSetupCommands {
   @override
   Future<void> dismissSetupGuide() async {
     update((s) => s.shop = s.shop.copyWith(setupGuideDismissed: true));
+  }
+
+  @override
+  Future<void> addQrMenuItem(QrMenuItem item) async {
+    final name = item.name.trim();
+    if (name.isEmpty) {
+      throw const PosCommandException('กรุณากรอกชื่อเมนู');
+    }
+    update((s) {
+      final id = item.id.trim().isNotEmpty
+          ? item.id.trim()
+          : 'qrm-${DateTime.now().microsecondsSinceEpoch}';
+      final normalized = item.copyWith(
+        id: id,
+        name: name,
+        category: item.category.trim().isEmpty
+            ? 'ทั่วไป'
+            : item.category.trim(),
+        description: item.description.trim(),
+        priceExtra: item.priceExtra < 0 ? 0 : item.priceExtra,
+      );
+      s.qrMenuItems.add(normalized);
+      s.qrMenuItems.sort((a, b) {
+        final cmp = a.sortOrder.compareTo(b.sortOrder);
+        return cmp != 0 ? cmp : a.name.compareTo(b.name);
+      });
+    });
+  }
+
+  @override
+  Future<void> updateQrMenuItem(QrMenuItem item) async {
+    final name = item.name.trim();
+    if (name.isEmpty) {
+      throw const PosCommandException('กรุณากรอกชื่อเมนู');
+    }
+    update((s) {
+      final idx = s.qrMenuItems.indexWhere((q) => q.id == item.id);
+      if (idx < 0) {
+        throw const PosCommandException('ไม่พบเมนูที่ต้องการแก้ไข');
+      }
+      s.qrMenuItems[idx] = item.copyWith(
+        name: name,
+        category: item.category.trim().isEmpty
+            ? 'ทั่วไป'
+            : item.category.trim(),
+        description: item.description.trim(),
+        priceExtra: item.priceExtra < 0 ? 0 : item.priceExtra,
+      );
+      s.qrMenuItems.sort((a, b) {
+        final cmp = a.sortOrder.compareTo(b.sortOrder);
+        return cmp != 0 ? cmp : a.name.compareTo(b.name);
+      });
+    });
+  }
+
+  @override
+  Future<void> toggleQrMenuAvailable(
+    String id, {
+    required bool available,
+  }) async {
+    update((s) {
+      final idx = s.qrMenuItems.indexWhere((q) => q.id == id);
+      if (idx < 0) {
+        throw const PosCommandException('ไม่พบเมนูที่ระบุ');
+      }
+      s.qrMenuItems[idx] = s.qrMenuItems[idx].copyWith(available: available);
+    });
+  }
+
+  @override
+  Future<void> deleteQrMenuItem(String id) async {
+    update((s) => s.qrMenuItems.removeWhere((q) => q.id == id));
   }
 }

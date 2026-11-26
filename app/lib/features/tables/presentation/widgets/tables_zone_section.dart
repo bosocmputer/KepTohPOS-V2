@@ -10,6 +10,7 @@ class ZoneTablesSection extends StatelessWidget {
     required this.state,
     required this.onSelectTable,
     required this.onViewSlip,
+    this.onShowQr,
     super.key,
   });
 
@@ -17,6 +18,7 @@ class ZoneTablesSection extends StatelessWidget {
   final TablesState state;
   final ValueChanged<String> onSelectTable;
   final ValueChanged<String> onViewSlip;
+  final ValueChanged<String>? onShowQr;
 
   @override
   Widget build(BuildContext context) {
@@ -61,6 +63,11 @@ class ZoneTablesSection extends StatelessWidget {
                       openTable: state.posState.openTables[tb.id],
                       now: state.now,
                       onTap: () => onSelectTable(tb.id),
+                      onShowQr:
+                          onShowQr != null &&
+                              state.posState.openTables[tb.id] != null
+                          ? () => onShowQr!(tb.id)
+                          : null,
                       onViewSlip: state.posState.openTables[tb.id] != null
                           ? () => onViewSlip(tb.id)
                           : null,

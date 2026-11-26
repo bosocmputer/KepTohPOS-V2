@@ -9,9 +9,9 @@ import 'package:app/core/utils/thai_tax.dart';
 import 'package:app/domain/domain.dart';
 
 SlipCanvas _bill(
-  (ShopConfig, BillRecord, PaperWidth, bool, String?, ui.Image?) arg,
+  (ShopConfig, BillRecord, PaperWidth, bool, String?, ui.Image?, String?) arg,
 ) {
-  final (s, b, w, cp, r, lg) = arg;
+  final (s, b, w, cp, r, lg, tableQrUrl) = arg;
   final c = SlipCanvas(w);
   final vr = (b.voidReason ?? '').trim();
   final why = vr.isEmpty ? 'ไม่ระบุ' : vr;
@@ -83,6 +83,14 @@ SlipCanvas _bill(
       ..txt('พร้อมเพย์ $pp · ยอดโอน ${bahtSmart(b.total)}', 18, 2)
       ..qr(promptPayPayload(pp, b.total));
   }
+  final qrUrl = tableQrUrl?.trim() ?? '';
+  if (!b.voided && qrUrl.isNotEmpty) {
+    c
+      ..div()
+      ..txt('สแกน QR สั่งอาหาร', 22, 3)
+      ..qr(qrUrl, 190)
+      ..txt('สแกนสั่งอาหารได้พร้อมกันหลายคน', 18, 2);
+  }
   if (s.receiptFooter.isNotEmpty) c.div();
   return c..txt(s.receiptFooter, 19, 2);
 }
@@ -95,11 +103,13 @@ Future<Uint8List> renderBillEscPos({
   String? replacesNo,
   bool printLogo = true,
   String? logoDataUrl,
-}) => resolveShopLogo(
-  shop,
-  printLogo: printLogo,
-  logoDataUrl: logoDataUrl,
-).then((lg) => _bill((shop, bill, paperWidth, isCopy, replacesNo, lg)).out());
+  String? tableQrUrl,
+}) =>
+    resolveShopLogo(shop, printLogo: printLogo, logoDataUrl: logoDataUrl).then(
+      (lg) =>
+          _bill((shop, bill, paperWidth, isCopy, replacesNo, lg, tableQrUrl))
+              .out(),
+    );
 
 Future<Uint8List> renderReceiptPngBytes({
   required ShopConfig shop,
@@ -109,10 +119,11 @@ Future<Uint8List> renderReceiptPngBytes({
   String? replacesNo,
   bool printLogo = true,
   String? logoDataUrl,
+  String? tableQrUrl,
 }) =>
     resolveShopLogo(shop, printLogo: printLogo, logoDataUrl: logoDataUrl).then(
       (lg) =>
-          _bill((shop, bill, paperWidth, isCopy, replacesNo, lg))
+          _bill((shop, bill, paperWidth, isCopy, replacesNo, lg, tableQrUrl))
               .out(png: true),
     );
 
@@ -187,6 +198,154 @@ Future<Uint8List> renderQueueTicketEscPos({
         ..txt(shopName, 19, 2))
       .out();
 }
+
+SlipCanvas _tableQrTicket({
+  required ShopConfig shop,
+  required String tableName,
+  required String packageName,
+  required DateTime openedAt,
+  required String qrUrl,
+  required PaperWidth paperWidth,
+  DateTime? eatUntil,
+  ui.Image? logo,
+}) {
+  final shopName = shop.name.isNotEmpty ? shop.name : 'เก็บโต๊ะ POS';
+  final pkg = packageName.trim();
+  final c = SlipCanvas(paperWidth)
+    ..logo(logo)
+    ..txt(shopName, 26, 3)
+    ..banner('โต๊ะ $tableName', pkg.isNotEmpty ? pkg : null)
+    ..row(
+      'เปิดโต๊ะ',
+      '${thTime(openedAt.toUtc().toIso8601String())} น.',
+      19,
+      2,
+    );
+  if (eatUntil != null) {
+    c.row(
+      'ทานได้ถึง',
+      '${thTime(eatUntil.toUtc().toIso8601String())} น.',
+      19,
+      2,
+    );
+  }
+  c
+    ..div()
+    ..qr(qrUrl, 220)
+    ..txt('สแกน QR เพื่อสั่งอาหารได้พร้อมกันหลายคน', 19, 3)
+    ..txt(qrUrl, 15, 2);
+  if (shop.receiptFooter.isNotEmpty) {
+    c
+      ..div()
+      ..txt(shop.receiptFooter, 18, 2);
+  }
+  return c;
+}
+
+Future<Uint8List> renderTableQrTicketEscPos({
+  required ShopConfig shop,
+  required String tableName,
+  required String packageName,
+  required DateTime openedAt,
+  required String qrUrl,
+  required PaperWidth paperWidth,
+  DateTime? eatUntil,
+  bool printLogo = true,
+  String? logoDataUrl,
+}) =>
+    resolveShopLogo(shop, printLogo: printLogo, logoDataUrl: logoDataUrl).then(
+      (lg) => _tableQrTicket(
+        shop: shop,
+        tableName: tableName,
+        packageName: packageName,
+        openedAt: openedAt,
+        eatUntil: eatUntil,
+        qrUrl: qrUrl,
+        paperWidth: paperWidth,
+        logo: lg,
+      ).out(),
+    );
+
+Future<Uint8List> renderTableQrTicketPngBytes({
+  required ShopConfig shop,
+  required String tableName,
+  required String packageName,
+  required DateTime openedAt,
+  required String qrUrl,
+  required PaperWidth paperWidth,
+  DateTime? eatUntil,
+  bool printLogo = true,
+  String? logoDataUrl,
+}) =>
+    resolveShopLogo(shop, printLogo: printLogo, logoDataUrl: logoDataUrl).then(
+      (lg) => _tableQrTicket(
+        shop: shop,
+        tableName: tableName,
+        packageName: packageName,
+        openedAt: openedAt,
+        eatUntil: eatUntil,
+        qrUrl: qrUrl,
+        paperWidth: paperWidth,
+        logo: lg,
+      ).out(png: true),
+    );
+
+SlipCanvas _kitchenTicket({
+  required ShopConfig shop,
+  required String tableName,
+  required QrOrderRecord order,
+  required PaperWidth paperWidth,
+}) {
+  final c = SlipCanvas(paperWidth)
+    ..txt('ใบสั่งครัว', 24, 3)
+    ..banner('โต๊ะ $tableName', 'รอบที่ #${order.orderNo}')
+    ..row(
+      'เวลาสั่ง',
+      '${thTime(order.createdAt.toUtc().toIso8601String())} น.',
+      19,
+      2,
+    );
+  if (order.submittedBy.trim().isNotEmpty) {
+    c.row('ผู้สั่ง', order.submittedBy.trim(), 19, 2);
+  }
+  c.div();
+  for (final line in order.items) {
+    c.row(line.itemName, 'x${line.qty}', 25, 3);
+  }
+  if (order.note.trim().isNotEmpty) {
+    c
+      ..div()
+      ..banner('หมายเหตุ', order.note.trim());
+  }
+  final shopName = shop.name.isNotEmpty ? shop.name : 'เก็บโต๊ะ POS';
+  return c
+    ..div()
+    ..txt(shopName, 19, 2);
+}
+
+Future<Uint8List> renderKitchenTicketEscPos({
+  required ShopConfig shop,
+  required String tableName,
+  required QrOrderRecord order,
+  required PaperWidth paperWidth,
+}) => _kitchenTicket(
+  shop: shop,
+  tableName: tableName,
+  order: order,
+  paperWidth: paperWidth,
+).out();
+
+Future<Uint8List> renderKitchenTicketPngBytes({
+  required ShopConfig shop,
+  required String tableName,
+  required QrOrderRecord order,
+  required PaperWidth paperWidth,
+}) => _kitchenTicket(
+  shop: shop,
+  tableName: tableName,
+  order: order,
+  paperWidth: paperWidth,
+).out(png: true);
 
 Future<Uint8List> renderTestPrintEscPos({
   required ShopConfig shop,

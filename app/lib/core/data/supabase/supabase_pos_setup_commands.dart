@@ -399,4 +399,101 @@ mixin SupabasePosSetupCommands on SupabasePosBase implements PosRepository {
       // Kept dismissed locally; next online sync/save retries it.
     }
   }
+
+  Map<String, dynamic> _qrMenuRow(QrMenuItem item) => <String, dynamic>{
+    'category': item.category.trim().isEmpty ? 'ทั่วไป' : item.category.trim(),
+    'name': item.name.trim(),
+    'description': item.description.trim(),
+    'price_extra': item.priceExtra < 0 ? 0 : item.priceExtra,
+    'package_ids': item.packageIds,
+    'max_per_round': item.maxPerRound.clamp(1, 50),
+    'available': item.available,
+    'is_sample': item.isSample,
+    'sort_order': item.sortOrder,
+  };
+
+  @override
+  Future<void> addQrMenuItem(QrMenuItem item) async {
+    if (!hasOwnerSession) {
+      throw const PosCommandException(
+        'กรุณาเข้าสู่ระบบบัญชีเจ้าของร้านก่อนแก้ไขข้อมูลร้าน',
+      );
+    }
+    if (item.name.trim().isEmpty) {
+      throw const PosCommandException('กรุณากรอกชื่อเมนู');
+    }
+    try {
+      await ownerClient!.from('qr_menu_items').insert(<String, dynamic>{
+        ..._qrMenuRow(item),
+        'id': serverId(item.id),
+        'shop_id': shopId,
+      });
+      await reload();
+    } on Object catch (e) {
+      throw describeError(e);
+    }
+  }
+
+  @override
+  Future<void> updateQrMenuItem(QrMenuItem item) async {
+    if (!hasOwnerSession) {
+      throw const PosCommandException(
+        'กรุณาเข้าสู่ระบบบัญชีเจ้าของร้านก่อนแก้ไขข้อมูลร้าน',
+      );
+    }
+    if (item.name.trim().isEmpty) {
+      throw const PosCommandException('กรุณากรอกชื่อเมนู');
+    }
+    try {
+      await ownerClient!
+          .from('qr_menu_items')
+          .update(_qrMenuRow(item))
+          .eq('shop_id', shopId)
+          .eq('id', item.id);
+      await reload();
+    } on Object catch (e) {
+      throw describeError(e);
+    }
+  }
+
+  @override
+  Future<void> toggleQrMenuAvailable(
+    String id, {
+    required bool available,
+  }) async {
+    if (!hasOwnerSession) {
+      throw const PosCommandException(
+        'กรุณาเข้าสู่ระบบบัญชีเจ้าของร้านก่อนแก้ไขข้อมูลร้าน',
+      );
+    }
+    try {
+      await ownerClient!
+          .from('qr_menu_items')
+          .update(<String, dynamic>{'available': available})
+          .eq('shop_id', shopId)
+          .eq('id', id);
+      await reload();
+    } on Object catch (e) {
+      throw describeError(e);
+    }
+  }
+
+  @override
+  Future<void> deleteQrMenuItem(String id) async {
+    if (!hasOwnerSession) {
+      throw const PosCommandException(
+        'กรุณาเข้าสู่ระบบบัญชีเจ้าของร้านก่อนแก้ไขข้อมูลร้าน',
+      );
+    }
+    try {
+      await ownerClient!
+          .from('qr_menu_items')
+          .delete()
+          .eq('shop_id', shopId)
+          .eq('id', id);
+      await reload();
+    } on Object catch (e) {
+      throw describeError(e);
+    }
+  }
 }

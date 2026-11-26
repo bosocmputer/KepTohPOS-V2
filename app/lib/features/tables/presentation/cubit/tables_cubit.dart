@@ -214,6 +214,17 @@ class TablesCubit extends Cubit<TablesState> {
   BillRecord? tablePosSlip(String tableId) =>
       buildTablePosSlip(state.posState, tableId, now: _fixedNow ?? state.now);
 
+  /// Returns the open server session ID for [tableId], or `null` if closed.
+  String? sessionIdForTable(String tableId) =>
+      _repository.sessionIdForTable(tableId);
+
+  /// Issues or regenerates a dynamic guest self-ordering QR token for
+  /// [sessionId].
+  Future<String> issueTableQrToken(
+    String sessionId, {
+    bool regenerate = false,
+  }) => _repository.issueTableQrToken(sessionId, regenerate: regenerate);
+
   /// Cancels an unpaid open table (`cancelOpenTable`).
   Future<bool> cancelTable(String tableId) async {
     try {

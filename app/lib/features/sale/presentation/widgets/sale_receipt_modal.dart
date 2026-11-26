@@ -33,6 +33,9 @@ class ReceiptModal extends StatefulWidget {
     this.onCancelTable,
     this.extraActions = const <Widget>[],
     this.replacesNo,
+    this.onShowTableQr,
+    this.onResolveTableQrUrl,
+    this.tableQrUrl,
   });
 
   final ShopConfig shop;
@@ -50,6 +53,9 @@ class ReceiptModal extends StatefulWidget {
   final VoidCallback? onCancelTable;
   final List<Widget> extraActions;
   final String? replacesNo;
+  final VoidCallback? onShowTableQr;
+  final Future<String?> Function()? onResolveTableQrUrl;
+  final String? tableQrUrl;
 
   @override
   State<ReceiptModal> createState() => _ReceiptModalState();
@@ -59,9 +65,43 @@ class _ReceiptModalState extends State<ReceiptModal>
     with SingleTickerProviderStateMixin {
   bool _voiding = false;
   String _reason = '';
+  late bool _attachTableQr = widget.fresh && !widget.bill.isSlipPreview;
   late bool _showConfetti = widget.fresh && !widget.bill.isSlipPreview;
   Timer? _confettiTimer;
   AnimationController? _confettiCtrl;
+
+  bool get _useQrSelfOrder =>
+      ShopModeProfile.fromShop(widget.shop).useQrSelfOrder;
+
+  bool get _canAttachTableQr =>
+      _useQrSelfOrder &&
+      !widget.bill.isSlipPreview &&
+      (widget.onResolveTableQrUrl != null ||
+          (widget.tableQrUrl?.trim().isNotEmpty ?? false));
+
+  Future<String?> _resolveTableQrUrl() async {
+    if (!_attachTableQr || !_canAttachTableQr) return null;
+    final direct = widget.tableQrUrl?.trim();
+    if (direct != null && direct.isNotEmpty) return direct;
+    try {
+      return await widget.onResolveTableQrUrl?.call();
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> _handlePrint() async {
+    final qrUrl = await _resolveTableQrUrl();
+    if (!mounted) return;
+    await printBillWithHub(
+      context,
+      shop: widget.shop,
+      bill: widget.bill,
+      isCopy: widget.isCopy ?? !widget.fresh,
+      replacesNo: widget.replacesNo,
+      tableQrUrl: qrUrl,
+    );
+  }
 
   @override
   void initState() {
@@ -80,13 +120,16 @@ class _ReceiptModalState extends State<ReceiptModal>
         hub.isReadyToPrint) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        unawaited(
-          hub.printBill(
+        unawaited(() async {
+          final qrUrl = await _resolveTableQrUrl();
+          if (!mounted) return;
+          await hub.printBill(
             widget.shop,
             widget.bill,
             replacesNo: widget.replacesNo,
-          ),
-        );
+            tableQrUrl: qrUrl,
+          );
+        }());
       });
     }
   }
@@ -116,6 +159,7 @@ class _ReceiptModalState extends State<ReceiptModal>
         staff: widget.staff,
         allowCashierVoid: widget.allowCashierVoid,
         onVoidSubBill: widget.onVoidSubBill,
+        onShowTableQr: _useQrSelfOrder ? widget.onShowTableQr : null,
       );
     }
     final t = context.tokens;
@@ -165,6 +209,13 @@ class _ReceiptModalState extends State<ReceiptModal>
                           onPressed: () => setState(() => _voiding = true),
                         ),
                       ...widget.extraActions,
+                      if (_useQrSelfOrder && widget.onShowTableQr != null)
+                        Btn(
+                          key: const ValueKey('receipt-table-qr-btn'),
+                          icon: 'qr',
+                          label: 'พิมพ์ใบ QR โต๊ะ',
+                          onPressed: widget.onShowTableQr,
+                        ),
                       Btn(
                         key: const ValueKey('receipt-print-btn'),
                         icon: 'printer',
@@ -172,14 +223,7 @@ class _ReceiptModalState extends State<ReceiptModal>
                             ? 'พิมพ์ใบแจ้งยอด QR'
                             : 'พิมพ์ใบเสร็จ',
                         onPressed:
-                            widget.onPrint ??
-                            () => printBillWithHub(
-                              context,
-                              shop: widget.shop,
-                              bill: bill,
-                              isCopy: widget.isCopy ?? !widget.fresh,
-                              replacesNo: widget.replacesNo,
-                            ),
+                            widget.onPrint ?? () => unawaited(_handlePrint()),
                       ),
                       Btn(
                         key: const ValueKey('receipt-done-btn'),
@@ -195,6 +239,40 @@ class _ReceiptModalState extends State<ReceiptModal>
                     ],
               child: _showConfetti
                   ? _buildConfettiView(t, tt, bill)
+                  : _canAttachTableQr
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ReceiptCard(
+                          shop: widget.shop,
+                          bill: bill,
+                          isCopy: widget.isCopy ?? !widget.fresh,
+                          replacesNo: widget.replacesNo,
+                        ),
+                        const SizedBox(height: AppDimensions.space3),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppDimensions.space3,
+                            vertical: AppDimensions.space1_5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: t.surface2,
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.radiusSm,
+                            ),
+                            border: Border.all(color: t.line),
+                          ),
+                          child: AppSwitch(
+                            key: const ValueKey('receipt-attach-qr-toggle'),
+                            value: _attachTableQr,
+                            label: 'แนบ QR สั่งอาหารท้ายใบเสร็จ',
+                            onChanged: (v) =>
+                                setState(() => _attachTableQr = v),
+                          ),
+                        ),
+                      ],
+                    )
                   : ReceiptCard(
                       shop: widget.shop,
                       bill: bill,

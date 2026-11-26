@@ -156,6 +156,7 @@ Map<String, int> seedBusinessTemplateInState(
   var addedPackages = 0;
   var addedAddons = 0;
   var addedTables = 0;
+  var addedQrMenuItems = 0;
 
   void addPkg(PackageItem pkg) {
     if (s.packages.any((p) => p.id == pkg.id)) return;
@@ -173,6 +174,12 @@ Map<String, int> seedBusinessTemplateInState(
     if (s.tables.any((t) => t.id == table.id)) return;
     s.tables.add(table);
     addedTables++;
+  }
+
+  void addQrMenu(QrMenuItem item) {
+    if (s.qrMenuItems.any((q) => q.id == item.id)) return;
+    s.qrMenuItems.add(item);
+    addedQrMenuItems++;
   }
 
   const sweetnessGroup = ModifierGroup(
@@ -257,6 +264,33 @@ Map<String, int> seedBusinessTemplateInState(
             isSample: true,
           ),
         );
+      }
+      if (businessType == BusinessType.buffetQr) {
+        const qrSamples = <(String, String, String, int)>[
+          ('sample-qr-1', 'เนื้อหมู', 'สามชั้นสไลด์', 1),
+          ('sample-qr-2', 'เนื้อหมู', 'สันคอหมูสไลด์', 2),
+          ('sample-qr-3', 'เนื้อหมู', 'เบคอนรมควัน', 3),
+          ('sample-qr-4', 'เนื้อวัว', 'เนื้อริบอายสไลด์', 4),
+          ('sample-qr-5', 'ซีฟู้ด', 'กุ้งสด', 5),
+          ('sample-qr-6', 'ซีฟู้ด', 'ปลาหมึกสด', 6),
+          ('sample-qr-7', 'ลูกชิ้น', 'ลูกชิ้นรวมมิตร', 7),
+          ('sample-qr-8', 'ลูกชิ้น', 'เต้าหู้ชีส', 8),
+          ('sample-qr-9', 'ผักและเส้น', 'ผักรวม', 9),
+          ('sample-qr-10', 'ผักและเส้น', 'วุ้นเส้น', 10),
+          ('sample-qr-11', 'ผักและเส้น', 'เห็ดเข็มทอง', 11),
+          ('sample-qr-12', 'น้ำจิ้ม', 'น้ำจิ้มสุกี้/ซีฟู้ด', 12),
+        ];
+        for (final (id, category, name, order) in qrSamples) {
+          addQrMenu(
+            QrMenuItem(
+              id: id,
+              category: category,
+              name: name,
+              isSample: true,
+              sortOrder: order,
+            ),
+          );
+        }
       }
     case BusinessType.drinkStall:
       addAddon(
@@ -348,6 +382,7 @@ Map<String, int> seedBusinessTemplateInState(
     'packages': addedPackages,
     'addons': addedAddons,
     'tables': addedTables,
+    'qr_menu_items': addedQrMenuItems,
   };
 }
 
@@ -377,14 +412,17 @@ Map<String, int> clearSampleDataInState(PosState s) {
   final pkgBefore = s.packages.length;
   final addonBefore = s.addons.length;
   final tableBefore = s.tables.length;
+  final qrBefore = s.qrMenuItems.length;
 
   s.packages.removeWhere((p) => p.isSample);
   s.addons.removeWhere((a) => a.isSample);
   s.tables.removeWhere((t) => t.isSample);
+  s.qrMenuItems.removeWhere((q) => q.isSample);
 
   return <String, int>{
     'packages': pkgBefore - s.packages.length,
     'addons': addonBefore - s.addons.length,
     'tables': tableBefore - s.tables.length,
+    'qr_menu_items': qrBefore - s.qrMenuItems.length,
   };
 }

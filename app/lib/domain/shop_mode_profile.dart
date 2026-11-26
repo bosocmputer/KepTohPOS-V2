@@ -57,8 +57,18 @@ class ShopModeProfile {
   };
 
   List<String> get visibleNavViews => switch (businessType) {
-    BusinessType.buffetClassic || BusinessType.buffetQr => const <String>[
+    BusinessType.buffetClassic => const <String>[
       'tables',
+      'bills',
+      'stock',
+      'shift',
+      'dashboard',
+      'reports',
+      'setup',
+    ],
+    BusinessType.buffetQr => const <String>[
+      'tables',
+      'kitchen',
       'bills',
       'stock',
       'shift',

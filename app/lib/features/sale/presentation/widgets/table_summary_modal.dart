@@ -121,6 +121,7 @@ class TableSummaryModal extends StatefulWidget {
     this.staff,
     this.allowCashierVoid = false,
     this.onVoidSubBill,
+    this.onShowTableQr,
   });
 
   final ShopConfig shop;
@@ -130,6 +131,7 @@ class TableSummaryModal extends StatefulWidget {
   final StaffMember? staff;
   final bool allowCashierVoid;
   final void Function(String billId, String reason)? onVoidSubBill;
+  final VoidCallback? onShowTableQr;
 
   @override
   State<TableSummaryModal> createState() => _TableSummaryModalState();
@@ -202,6 +204,13 @@ class _TableSummaryModalState extends State<TableSummaryModal> {
                           icon: 'trash',
                           label: 'ยกเลิกบิลย่อยนี้',
                           onPressed: () => setState(() => _voiding = true),
+                        ),
+                      if (widget.onShowTableQr != null)
+                        Btn(
+                          key: const ValueKey('summary-table-qr-btn'),
+                          icon: 'qr',
+                          label: 'QR โต๊ะ',
+                          onPressed: widget.onShowTableQr,
                         ),
                       Btn(
                         key: const ValueKey('receipt-print-btn'),

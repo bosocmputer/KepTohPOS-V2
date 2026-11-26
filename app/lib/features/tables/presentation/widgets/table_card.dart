@@ -15,6 +15,7 @@ class TableCard extends StatefulWidget {
     this.openTable,
     this.now,
     this.onViewSlip,
+    this.onShowQr,
   });
   final PosState posState;
   final DiningTable table;
@@ -22,6 +23,7 @@ class TableCard extends StatefulWidget {
   final VoidCallback onTap;
   final DateTime? now;
   final VoidCallback? onViewSlip;
+  final VoidCallback? onShowQr;
   @override
   State<TableCard> createState() => _TableCardState();
 }
@@ -186,6 +188,18 @@ class _TableCardState extends State<TableCard> {
                     ),
                     if (due > 0 || isAfterPaid || isLate)
                       const SizedBox.shrink(child: Text('มีลูกค้า')),
+                    if (widget.onShowQr != null &&
+                        ShopModeProfile.fromShop(posState.shop)
+                            .useQrSelfOrder) ...[
+                      const SizedBox(width: AppDimensions.space1_5),
+                      Btn(
+                        key: ValueKey('table-qr-btn-${table.id}'),
+                        size: BtnSize.sm,
+                        icon: 'qr',
+                        label: 'QR โต๊ะ',
+                        onPressed: widget.onShowQr,
+                      ),
+                    ],
                     if (widget.onViewSlip != null) ...[
                       const SizedBox(width: AppDimensions.space1_5),
                       Btn(

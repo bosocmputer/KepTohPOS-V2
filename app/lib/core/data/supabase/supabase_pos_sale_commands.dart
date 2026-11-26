@@ -375,4 +375,60 @@ mixin SupabasePosSaleCommands on SupabasePosBase, SupabasePosOffline
       'p_at': _at(now),
     }, (s) => closeShift(s, staffId: staffId, counted: counted, now: now));
   }
+
+  @override
+  Future<String> issueTableQrToken(
+    String sessionId, {
+    bool regenerate = false,
+  }) async {
+    final client = hasOwnerSession ? ownerClient! : deviceClient;
+    try {
+      final res = await client.rpc<String>(
+        'issue_table_qr_token',
+        params: <String, dynamic>{
+          'p_shop_id': shopId,
+          'p_session_id': sessionId,
+          'p_regenerate': regenerate,
+        },
+      );
+      return res;
+    } on Object catch (e) {
+      throw describeError(e);
+    }
+  }
+
+  @override
+  Future<void> updateQrOrderStatus(String orderId, String status) async {
+    final client = hasOwnerSession ? ownerClient! : deviceClient;
+    try {
+      await client.rpc<void>(
+        'update_qr_order_status',
+        params: <String, dynamic>{
+          'p_shop_id': shopId,
+          'p_order_id': orderId,
+          'p_status': status,
+        },
+      );
+      await reload();
+    } on Object catch (e) {
+      throw describeError(e);
+    }
+  }
+
+  @override
+  Future<void> resolveQrServiceRequest(String requestId) async {
+    final client = hasOwnerSession ? ownerClient! : deviceClient;
+    try {
+      await client.rpc<void>(
+        'resolve_qr_service_request',
+        params: <String, dynamic>{
+          'p_shop_id': shopId,
+          'p_request_id': requestId,
+        },
+      );
+      await reload();
+    } on Object catch (e) {
+      throw describeError(e);
+    }
+  }
 }

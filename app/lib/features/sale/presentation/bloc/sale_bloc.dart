@@ -27,6 +27,17 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
   final DateTime? _fixedNow;
   StreamSubscription<PosState>? _sub;
 
+  /// Returns the open server session ID for [tableId], or `null` if closed.
+  String? sessionIdForTable(String tableId) =>
+      _repository.sessionIdForTable(tableId);
+
+  /// Issues or regenerates a dynamic guest self-ordering QR token for
+  /// [sessionId].
+  Future<String> issueTableQrToken(
+    String sessionId, {
+    bool regenerate = false,
+  }) => _repository.issueTableQrToken(sessionId, regenerate: regenerate);
+
   void _emitReset(
     Emitter<SaleState> emit,
     PosState pos, {

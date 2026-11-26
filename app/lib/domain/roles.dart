@@ -137,6 +137,7 @@ const List<AppViewSpec> kAppViews = <AppViewSpec>[
     icon: 'pos',
     title: 'ขายหน้าร้าน',
   ),
+  AppViewSpec(id: 'kitchen', label: 'จอครัว', icon: 'kitchen', title: 'จอครัว'),
 ];
 
 ShopModeProfile _effectiveMode(ShopModeProfile? modeProfile) =>

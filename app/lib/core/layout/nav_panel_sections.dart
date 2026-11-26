@@ -91,6 +91,7 @@ class NavItemTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     super.key,
+    this.badgeCount = 0,
   });
 
   final String id;
@@ -98,6 +99,7 @@ class NavItemTile extends StatelessWidget {
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
@@ -145,6 +147,39 @@ class NavItemTile extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (badgeCount > 0) ...[
+                  const SizedBox(width: AppDimensions.space2),
+                  Container(
+                    key: ValueKey('nav-badge-$id'),
+                    constraints: const BoxConstraints(
+                      minWidth: 22,
+                      minHeight: 22,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected ? t.onPrimary : t.danger,
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusPill,
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      badgeCount > 99 ? '99+' : '$badgeCount',
+                      style: tt.labelSmall?.copyWith(
+                        color: selected ? t.primary : AppRawTokens.white,
+                        fontSize: AppDimensions.fs2xs,
+                        fontWeight: FontWeight.w700,
+                        height: 1.1,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

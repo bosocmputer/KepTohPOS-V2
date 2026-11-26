@@ -41,7 +41,7 @@ const List<_ModeOption> _kModes = <_ModeOption>[
     type: BusinessType.buffetQr,
     icon: 'qr',
     title: 'บุฟเฟต์สั่งผ่าน QR',
-    desc: 'เปิดโต๊ะปกติได้ทันที · โหมดสแกน QR อัปเดตใน Phase B',
+    desc: 'เปิดโต๊ะพิมพ์ QR ให้ลูกค้าสแกนสั่งอาหาร + จอครัวแบบเรียลไทม์',
   ),
 ];
 

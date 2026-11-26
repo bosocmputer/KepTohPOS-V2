@@ -185,14 +185,28 @@ class SupabaseStateLoader {
       bills: results[9],
     );
 
+    final shopConfig = shopFromRow(
+      shop,
+      (org['tax_id'] as String?) ?? '',
+      results[0].map(bankFromRow).toList(),
+    ).copyWith(vatRegistered: org['vat_registered'] as bool);
+    final tablesList = results[5].map(tableFromRow).toList();
+    final qrData = shopConfig.businessType == BusinessType.buffetQr
+        ? await _loadQrData(
+            sessions: results[13],
+            tables: tablesList,
+            openSessionIds: open.sessions.values.toSet(),
+          )
+        : (
+            menuItems: const <QrMenuItem>[],
+            orders: const <QrOrderRecord>[],
+            serviceRequests: const <QrServiceRequestRecord>[],
+          );
+
     final state = PosState(
       startDate: startDate,
       currentStaffId: currentStaffId,
-      shop: shopFromRow(
-        shop,
-        (org['tax_id'] as String?) ?? '',
-        results[0].map(bankFromRow).toList(),
-      ).copyWith(vatRegistered: org['vat_registered'] as bool),
+      shop: shopConfig,
       packages: results[1].map(packageFromRow).toList(),
       addons: results[2]
           .map((r) => addonFromRow(r, addonCosts[r['id']] ?? 0))
@@ -201,7 +215,7 @@ class SupabaseStateLoader {
       ingredients: results[4]
           .map((r) => ingredientFromRow(r, ingredientCosts[r['id']] ?? 0))
           .toList(),
-      tables: results[5].map(tableFromRow).toList(),
+      tables: tablesList,
       staff: results[6].map(staffFromRow).toList(),
       payments: results[7].map(paymentFromRow).toList()
         ..sort((x, y) => _typeRank(x.type).compareTo(_typeRank(y.type))),
@@ -223,6 +237,9 @@ class SupabaseStateLoader {
             cost: (l['cost'] as num).toInt(),
           ),
       },
+      qrMenuItems: qrData.menuItems,
+      qrOrders: qrData.orders,
+      qrServiceRequests: qrData.serviceRequests,
     );
 
     return SupabaseSnapshot(
@@ -300,5 +317,111 @@ class SupabaseStateLoader {
           cost: (r['cost'] as num?)?.toDouble(),
         ),
     ];
+  }
+
+  Future<
+    ({
+      List<QrMenuItem> menuItems,
+      List<QrOrderRecord> orders,
+      List<QrServiceRequestRecord> serviceRequests,
+    })
+  >
+  _loadQrData({
+    required List<Row> sessions,
+    required List<DiningTable> tables,
+    required Set<String> openSessionIds,
+  }) async {
+    final tableNameById = <String, String>{
+      for (final t in tables) t.id: t.name,
+    };
+    final tableIdBySession = <String, String>{
+      for (final ts in sessions)
+        ts['id'] as String: (ts['table_id'] as String?) ?? '',
+    };
+
+    final fetched = await Future.wait<List<Row>>(<Future<List<Row>>>[
+      _client
+          .from('qr_menu_items')
+          .select(
+            'id, category, name, description, price_extra, package_ids, '
+            'max_per_round, available, is_sample, sort_order',
+          )
+          .eq('shop_id', _shopId)
+          .order('sort_order', ascending: true)
+          .order('name', ascending: true),
+      _client
+          .from('qr_orders')
+          .select(
+            'id, session_id, order_no, status, submitted_by, note, '
+            'created_at, updated_at',
+          )
+          .eq('shop_id', _shopId)
+          .order('created_at', ascending: false)
+          .limit(200),
+      _client
+          .from('qr_service_requests')
+          .select('id, session_id, kind, status, created_at, resolved_at')
+          .eq('shop_id', _shopId)
+          .eq('status', 'open')
+          .order('created_at', ascending: true),
+    ]);
+
+    final menuItems = fetched[0].map(QrMenuItem.fromJson).toList();
+    final cutoff = DateTime.now().toUtc().subtract(const Duration(hours: 24));
+    final orderRows = fetched[1].where((r) {
+      final sid = r['session_id'] as String? ?? '';
+      if (openSessionIds.contains(sid)) return true;
+      final createdRaw = r['created_at'] as String?;
+      if (createdRaw == null) return false;
+      return !DateTime.parse(createdRaw).toUtc().isBefore(cutoff);
+    }).toList();
+
+    final orderIds = orderRows.map((r) => r['id'] as String).toList();
+    final itemRows = orderIds.isEmpty
+        ? const <Row>[]
+        : await _client
+              .from('qr_order_items')
+              .select(
+                'id, order_id, menu_item_id, item_name, category, qty, '
+                'price_extra',
+              )
+              .eq('shop_id', _shopId)
+              .inFilter('order_id', orderIds)
+              .order('id', ascending: true);
+
+    final itemsByOrder = <String, List<QrOrderLine>>{};
+    for (final r in itemRows) {
+      final oid = r['order_id'] as String;
+      (itemsByOrder[oid] ??= <QrOrderLine>[]).add(QrOrderLine.fromJson(r));
+    }
+
+    final orders = orderRows.map((r) {
+      final id = r['id'] as String;
+      final sessionId = r['session_id'] as String;
+      final tableId = tableIdBySession[sessionId] ?? '';
+      final tableName = tableNameById[tableId] ?? '';
+      return QrOrderRecord.fromJson(<String, dynamic>{
+        ...r,
+        'table_id': tableId,
+        'table_name': tableName,
+      }).copyWith(items: itemsByOrder[id] ?? const <QrOrderLine>[]);
+    }).toList();
+
+    final serviceRequests = fetched[2].map((r) {
+      final sessionId = r['session_id'] as String;
+      final tableId = tableIdBySession[sessionId] ?? '';
+      final tableName = tableNameById[tableId] ?? '';
+      return QrServiceRequestRecord.fromJson(<String, dynamic>{
+        ...r,
+        'table_id': tableId,
+        'table_name': tableName,
+      });
+    }).toList();
+
+    return (
+      menuItems: menuItems,
+      orders: orders,
+      serviceRequests: serviceRequests,
+    );
   }
 }

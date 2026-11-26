@@ -1,5 +1,6 @@
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/widgets/widgets.dart';
+import 'package:app/domain/domain.dart';
 import 'package:app/features/setup/presentation/cubit/setup_cubit.dart';
 import 'package:flutter/material.dart';
 
@@ -43,6 +44,7 @@ const List<SetupTabSpec> kSetupTabs = [
   SetupTabSpec('printer', 'เครื่องพิมพ์ใบเสร็จ', 'printer', 'ร้านและต้นทุน'),
   SetupTabSpec('costing', 'สูตรกำไรและต้นทุน', 'dashboard', 'ร้านและต้นทุน'),
   SetupTabSpec('packages', 'แพ็กเกจบุฟเฟต์', 'buffet', 'เมนูและพื้นที่ขาย'),
+  SetupTabSpec('qrMenu', 'เมนูสั่งผ่าน QR', 'qr', 'เมนูและพื้นที่ขาย'),
   SetupTabSpec('addons', 'สินค้าขายเสริม', 'plus', 'เมนูและพื้นที่ขาย'),
   SetupTabSpec('tables', 'โต๊ะในร้าน', 'tables', 'เมนูและพื้นที่ขาย'),
   SetupTabSpec('ingredients', 'วัตถุดิบ', 'box', 'สต็อกและคู่ค้า'),
@@ -75,9 +77,18 @@ class SetupNavSidebar extends StatelessWidget {
   /// The demo tab can overwrite data, so real shops do not get it.
   final bool showDemoTab;
 
-  List<SetupTabSpec> _byGroup(String g) => kSetupTabs
-      .where((x) => x.group == g && (showDemoTab || x.id != 'demo'))
-      .toList();
+  List<SetupTabSpec> _byGroup(String g) {
+    final isBuffetQr =
+        state.posState.shop.businessType == BusinessType.buffetQr;
+    return kSetupTabs
+        .where(
+          (x) =>
+              x.group == g &&
+              (showDemoTab || x.id != 'demo') &&
+              (isBuffetQr || x.id != 'qrMenu'),
+        )
+        .toList();
+  }
 
   @override
   Widget build(BuildContext context) {

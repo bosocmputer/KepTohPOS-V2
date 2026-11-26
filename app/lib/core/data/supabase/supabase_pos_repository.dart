@@ -217,6 +217,9 @@ class SupabasePosRepository extends SupabasePosBase
   bool get canReadCosts => costsLoaded;
 
   @override
+  String? sessionIdForTable(String tableId) => sessionByTable[tableId];
+
+  @override
   String newBillId(DateTime now) => newId();
 
   @override

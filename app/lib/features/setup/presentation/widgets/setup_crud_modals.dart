@@ -4,6 +4,7 @@ import 'package:app/core/widgets/widgets.dart';
 import 'package:app/domain/domain.dart';
 import 'package:app/features/setup/presentation/cubit/setup_cubit.dart';
 import 'package:app/features/setup/presentation/widgets/setup_ing_modals.dart';
+import 'package:app/features/setup/presentation/widgets/setup_qr_menu_modal.dart';
 import 'package:app/features/setup/presentation/widgets/setup_secondary_modals.dart';
 import 'package:flutter/material.dart';
 
@@ -108,6 +109,15 @@ class _SetupCrudEditorModalState extends State<SetupCrudEditorModal> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.section == 'qrMenu') {
+      return SetupQrMenuModal(
+        initialItem: widget.initialItem is QrMenuItem
+            ? widget.initialItem! as QrMenuItem
+            : null,
+        cubit: widget.cubit,
+        onClose: widget.onClose,
+      );
+    }
     if (widget.section == 'ingredients' || widget.section == 'suppliers') {
       return SetupIngredientSupplierModal(
         section: widget.section,

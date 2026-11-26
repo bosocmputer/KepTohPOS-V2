@@ -1,5 +1,6 @@
 import 'package:app/domain/entities.dart';
 import 'package:app/domain/pos_state_parts.dart';
+import 'package:app/domain/qr_ordering_models.dart';
 import 'package:app/domain/record_models.dart';
 import 'package:app/domain/state_migration.dart';
 
@@ -32,6 +33,9 @@ class PosState {
     this.rawFrom,
     Map<String, DailySalesTotal>? dailyTotals,
     List<AddonSaleDay>? addonSalesBefore,
+    List<QrMenuItem>? qrMenuItems,
+    List<QrOrderRecord>? qrOrders,
+    List<QrServiceRequestRecord>? qrServiceRequests,
   }) : seq = seq ?? <String, int>{},
        counts = counts ?? <String, Map<String, double>>{},
        sales = sales ?? <BillRecord>[],
@@ -41,7 +45,10 @@ class PosState {
        initialStock = initialStock ?? <String, StockLot>{},
        expenses = expenses ?? <ExpenseRecord>[],
        dailyTotals = dailyTotals ?? <String, DailySalesTotal>{},
-       addonSalesBefore = addonSalesBefore ?? <AddonSaleDay>[];
+       addonSalesBefore = addonSalesBefore ?? <AddonSaleDay>[],
+       qrMenuItems = qrMenuItems ?? <QrMenuItem>[],
+       qrOrders = qrOrders ?? <QrOrderRecord>[],
+       qrServiceRequests = qrServiceRequests ?? <QrServiceRequestRecord>[];
 
   factory fromJson(Map<String, dynamic> rawJson) {
     final json = migrateStateJson(rawJson);
@@ -113,6 +120,12 @@ class PosState {
           ((json['addonSalesBefore'] as List<dynamic>?) ?? const <dynamic>[])
               .map((e) => AddonSaleDay.fromJson(e as Map<String, dynamic>))
               .toList(),
+      qrMenuItems: parseList('qrMenuItems', QrMenuItem.fromJson),
+      qrOrders: parseList('qrOrders', QrOrderRecord.fromJson),
+      qrServiceRequests: parseList(
+        'qrServiceRequests',
+        QrServiceRequestRecord.fromJson,
+      ),
     );
   }
 
@@ -146,6 +159,15 @@ class PosState {
   /// Add-on sales per day and item for days before [rawFrom] (dashboard).
   final List<AddonSaleDay> addonSalesBefore;
 
+  /// Buffet QR self-ordering menu items (`qr_menu_items`).
+  final List<QrMenuItem> qrMenuItems;
+
+  /// Active & recent buffet QR kitchen orders (`qr_orders`).
+  final List<QrOrderRecord> qrOrders;
+
+  /// Open guest service requests (`qr_service_requests`).
+  final List<QrServiceRequestRecord> qrServiceRequests;
+
   /// Deep-copies this [PosState] so in-place domain mutations never mutate an
   /// already-emitted BLoC/Cubit state instance.
   PosState copy() => PosState(
@@ -175,6 +197,9 @@ class PosState {
     rawFrom: rawFrom,
     dailyTotals: Map<String, DailySalesTotal>.from(dailyTotals),
     addonSalesBefore: List<AddonSaleDay>.from(addonSalesBefore),
+    qrMenuItems: qrMenuItems.map((m) => m.copyWith()).toList(),
+    qrOrders: qrOrders.map((o) => o.copyWith()).toList(),
+    qrServiceRequests: qrServiceRequests.map((r) => r.copyWith()).toList(),
   );
 
   /// Returns an unmodifiable snapshot of this [PosState] where all collections
@@ -208,6 +233,11 @@ class PosState {
     rawFrom: rawFrom,
     dailyTotals: Map<String, DailySalesTotal>.unmodifiable(dailyTotals),
     addonSalesBefore: List<AddonSaleDay>.unmodifiable(addonSalesBefore),
+    qrMenuItems: List<QrMenuItem>.unmodifiable(qrMenuItems),
+    qrOrders: List<QrOrderRecord>.unmodifiable(qrOrders),
+    qrServiceRequests: List<QrServiceRequestRecord>.unmodifiable(
+      qrServiceRequests,
+    ),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -237,5 +267,11 @@ class PosState {
       'dailyTotals': dailyTotals.map((k, v) => MapEntry(k, v.toJson())),
     if (addonSalesBefore.isNotEmpty)
       'addonSalesBefore': addonSalesBefore.map((x) => x.toJson()).toList(),
+    if (qrMenuItems.isNotEmpty)
+      'qrMenuItems': qrMenuItems.map((x) => x.toJson()).toList(),
+    if (qrOrders.isNotEmpty)
+      'qrOrders': qrOrders.map((x) => x.toJson()).toList(),
+    if (qrServiceRequests.isNotEmpty)
+      'qrServiceRequests': qrServiceRequests.map((x) => x.toJson()).toList(),
   };
 }

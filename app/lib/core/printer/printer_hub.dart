@@ -195,15 +195,14 @@ class PrinterHub extends ChangeNotifier {
     BillRecord bill, {
     bool isCopy = false,
     String? replacesNo,
+    String? tableQrUrl,
   }) async {
     final logoUrl = _settings.effectiveLogoDataUrl(shop);
     if (_settings.transport == PrinterTransport.network &&
         _settings.useSystemPrintFallback) {
-      _status = PrinterConnStatus.printing;
-      _errorMessage = null;
-      notifyListeners();
-      try {
-        final png = await renderReceiptPngBytes(
+      return await _sendHtmlJob(
+        'บิล ${bill.no}',
+        () => renderReceiptPngBytes(
           shop: shop,
           bill: bill,
           paperWidth: _settings.paperWidth,
@@ -211,21 +210,9 @@ class PrinterHub extends ChangeNotifier {
           replacesNo: replacesNo,
           printLogo: _settings.printLogo,
           logoDataUrl: logoUrl,
-        );
-        await _driver.printHtmlReceipt(
-          'บิล ${bill.no}',
-          png,
-          _settings.paperWidth,
-        );
-        _status = PrinterConnStatus.disconnected;
-        notifyListeners();
-        return true;
-      } on Object catch (e) {
-        _status = PrinterConnStatus.error;
-        _errorMessage = _friendlyError(e);
-        notifyListeners();
-        return false;
-      }
+          tableQrUrl: tableQrUrl,
+        ),
+      );
     }
     return await _sendJob(
       () => renderBillEscPos(
@@ -236,6 +223,7 @@ class PrinterHub extends ChangeNotifier {
         replacesNo: replacesNo,
         printLogo: _settings.printLogo,
         logoDataUrl: logoUrl,
+        tableQrUrl: tableQrUrl,
       ),
     );
   }
@@ -260,6 +248,97 @@ class PrinterHub extends ChangeNotifier {
       paperWidth: _settings.paperWidth,
     ),
   );
+
+  /// Prints a buffet table self-order QR ticket (`บัตรสแกน QR สั่งอาหาร`).
+  Future<bool> printTableQrTicket(
+    ShopConfig shop, {
+    required String tableName,
+    required String packageName,
+    required DateTime openedAt,
+    required String qrUrl,
+    DateTime? eatUntil,
+  }) async {
+    final logoUrl = _settings.effectiveLogoDataUrl(shop);
+    if (_settings.transport == PrinterTransport.network &&
+        _settings.useSystemPrintFallback) {
+      return await _sendHtmlJob(
+        'QR โต๊ะ $tableName',
+        () => renderTableQrTicketPngBytes(
+          shop: shop,
+          tableName: tableName,
+          packageName: packageName,
+          openedAt: openedAt,
+          eatUntil: eatUntil,
+          qrUrl: qrUrl,
+          paperWidth: _settings.paperWidth,
+          printLogo: _settings.printLogo,
+          logoDataUrl: logoUrl,
+        ),
+      );
+    }
+    return await _sendJob(
+      () => renderTableQrTicketEscPos(
+        shop: shop,
+        tableName: tableName,
+        packageName: packageName,
+        openedAt: openedAt,
+        eatUntil: eatUntil,
+        qrUrl: qrUrl,
+        paperWidth: _settings.paperWidth,
+        printLogo: _settings.printLogo,
+        logoDataUrl: logoUrl,
+      ),
+    );
+  }
+
+  /// Prints a buffet QR kitchen order ticket (`ใบสั่งครัว`).
+  Future<bool> printKitchenTicket(
+    ShopConfig shop, {
+    required String tableName,
+    required QrOrderRecord order,
+  }) async {
+    if (_settings.transport == PrinterTransport.network &&
+        _settings.useSystemPrintFallback) {
+      return await _sendHtmlJob(
+        'ใบสั่งครัว โต๊ะ $tableName #${order.orderNo}',
+        () => renderKitchenTicketPngBytes(
+          shop: shop,
+          tableName: tableName,
+          order: order,
+          paperWidth: _settings.paperWidth,
+        ),
+      );
+    }
+    return await _sendJob(
+      () => renderKitchenTicketEscPos(
+        shop: shop,
+        tableName: tableName,
+        order: order,
+        paperWidth: _settings.paperWidth,
+      ),
+    );
+  }
+
+  Future<bool> _sendHtmlJob(
+    String title,
+    Future<Uint8List> Function() buildPng,
+  ) async {
+    _status = PrinterConnStatus.printing;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      final png = await buildPng();
+      await _driver.printHtmlReceipt(title, png, _settings.paperWidth);
+      _status = PrinterConnStatus.disconnected;
+      notifyListeners();
+      return true;
+    } on Object catch (e) {
+      _status = PrinterConnStatus.error;
+      _errorMessage = _friendlyError(e);
+      notifyListeners();
+      return false;
+    }
+  }
 
   Future<bool> _sendJob(Future<Uint8List> Function() buildBytes) async {
     final wasHardware = _settings.transport != PrinterTransport.network;
