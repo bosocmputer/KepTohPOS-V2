@@ -99,7 +99,7 @@ class _SetupPageState extends State<SetupPage> {
             ),
             Expanded(
               child: Text(
-                'เพิ่มเมนู/ข้อมูลตัวอย่างของโหมดใหม่ด้วย',
+                'นำเข้าชุดเมนู Template พร้อมขายของโหมดใหม่ด้วย',
                 style: tt.bodySmall?.copyWith(color: t.ink),
               ),
             ),
@@ -231,6 +231,12 @@ class _SetupPageState extends State<SetupPage> {
               onGoTables:
                   widget.onGoTables ??
                   () => GoRouter.maybeOf(context)?.go('/tables'),
+            ),
+            const SizedBox(height: AppDimensions.space4),
+            SetupTemplateImportCard(
+              posState: s,
+              isSaving: state.isSaving,
+              onImportTemplate: cubit.importBusinessTemplate,
             ),
             const SizedBox(height: AppDimensions.space4),
             SetupShopPanel(

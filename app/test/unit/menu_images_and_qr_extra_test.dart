@@ -175,6 +175,8 @@ void main() {
       for (final a in drink.addons) {
         expect(a.imageUrl, startsWith('/images/templates/'));
         expect(a.imageUrl, endsWith('.webp'));
+        expect(a.isSample, isFalse);
+        expect(a.cost, 0);
       }
 
       final general = emptyState();
@@ -183,6 +185,8 @@ void main() {
       for (final a in general.addons) {
         expect(a.imageUrl, startsWith('/images/templates/'));
         expect(a.imageUrl, endsWith('.webp'));
+        expect(a.isSample, isFalse);
+        expect(a.cost, 0);
       }
 
       final classic = emptyState();
@@ -191,6 +195,8 @@ void main() {
       for (final a in classic.addons) {
         expect(a.imageUrl, startsWith('/images/templates/'));
         expect(a.imageUrl, endsWith('.webp'));
+        expect(a.isSample, isFalse);
+        expect(a.cost, 0);
       }
 
       final qr = emptyState();
@@ -200,6 +206,7 @@ void main() {
       for (final q in qr.qrMenuItems) {
         expect(q.imageUrl, startsWith('/images/templates/'));
         expect(q.imageUrl, endsWith('.webp'));
+        expect(q.isSample, isFalse);
       }
 
       final allUniqueSlugs = <String>{
@@ -234,12 +241,14 @@ void main() {
       expect(reseed['addons'], 0);
       expect(reseed['tables'], 0);
       expect(reseed['qr_menu_items'], 0);
+      expect(reseed['skipped'], 25);
 
       final switched = seedBusinessTemplateInState(
         state,
         BusinessType.generalPos,
       );
       expect(switched['addons'], 7);
+      expect(switched['skipped'], 1);
       expect(
         state.addons
             .where((a) => a.name.trim().toLowerCase() == 'น้ำเปล่า')

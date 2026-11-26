@@ -177,6 +177,67 @@ class SetupCubit extends Cubit<SetupState> {
     }
   }
 
+  /// Imports a ready-to-sell template catalog (`isSample == false`, `cost = 0`)
+  /// with selective section toggles.
+  Future<Map<String, int>?> importBusinessTemplate({
+    required BusinessType businessType,
+    required bool includeAddons,
+    required bool includePackages,
+    required bool includeTables,
+    required bool includeQrMenu,
+  }) async {
+    emit(
+      state.copyWith(
+        status: SetupStatus.saving,
+        errorMessage: '',
+        guardModalMessage: '',
+      ),
+    );
+    try {
+      final counts = await _repository.seedBusinessTemplate(
+        businessType,
+        includeTables: includeTables,
+        includePackages: includePackages,
+        includeAddons: includeAddons,
+        includeQrMenu: includeQrMenu,
+      );
+      final msg = formatTemplateImportSummary(counts);
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.ready,
+            toastMessage: msg,
+          ),
+        );
+      }
+      return counts;
+    } on PosCommandException catch (e) {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.error,
+            guardModalMessage: e.message,
+          ),
+        );
+      }
+      return null;
+    } on Object {
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.error,
+            guardModalMessage:
+                'ไม่สามารถนำเข้าชุดเมนู Template ได้ กรุณาลองใหม่',
+          ),
+        );
+      }
+      return null;
+    }
+  }
+
   /// Removes sample catalog items (`isSample == true`) without touching bills.
   Future<bool> clearSampleData() async {
     emit(
@@ -191,10 +252,12 @@ class SetupCubit extends Cubit<SetupState> {
       final pkg = counts['packages'] ?? 0;
       final ad = counts['addons'] ?? 0;
       final tb = counts['tables'] ?? 0;
+      final qr = counts['qr_menu_items'] ?? 0;
       final parts = <String>[
         if (pkg > 0) 'แพ็กเกจ $pkg รายการ',
         if (ad > 0) 'เมนู/สินค้า $ad รายการ',
         if (tb > 0) 'โต๊ะ $tb โต๊ะ',
+        if (qr > 0) 'เมนู QR $qr รายการ',
       ];
       final msg = parts.isEmpty
           ? 'ล้างข้อมูลตัวอย่างเรียบร้อย'

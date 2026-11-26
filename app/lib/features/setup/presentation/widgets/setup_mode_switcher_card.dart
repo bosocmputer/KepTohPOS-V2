@@ -455,3 +455,384 @@ class _SetupModeSwitcherCardState extends State<SetupModeSwitcherCard> {
     );
   }
 }
+
+/// Ready-to-sell business template import card on `/setup`, supporting
+/// template selection and selective section toggles (`isSample = false`,
+/// `cost = 0`).
+class SetupTemplateImportCard extends StatefulWidget {
+  const new({
+    required this.posState,
+    required this.onImportTemplate,
+    this.isSaving = false,
+    super.key,
+  });
+
+  final PosState posState;
+  final Future<Map<String, int>?> Function({
+    required BusinessType businessType,
+    required bool includeAddons,
+    required bool includePackages,
+    required bool includeTables,
+    required bool includeQrMenu,
+  })
+  onImportTemplate;
+  final bool isSaving;
+
+  @override
+  State<SetupTemplateImportCard> createState() =>
+      _SetupTemplateImportCardState();
+}
+
+class _SetupTemplateImportCardState extends State<SetupTemplateImportCard> {
+  late BusinessType _templateType = widget.posState.shop.businessType;
+  bool _includeAddons = true;
+  bool _includePackages = true;
+  bool _includeQrMenu = true;
+  late bool _includeTables = widget.posState.tables.isEmpty;
+  bool _importing = false;
+  Map<String, int>? _lastResult;
+
+  @override
+  void didUpdateWidget(covariant SetupTemplateImportCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldShopType = oldWidget.posState.shop.businessType;
+    final newShopType = widget.posState.shop.businessType;
+    if (oldShopType != newShopType) {
+      _templateType = newShopType;
+      _includeAddons = true;
+      _includePackages = true;
+      _includeQrMenu = true;
+      _includeTables = widget.posState.tables.isEmpty;
+      _lastResult = null;
+    } else if (oldWidget.posState.tables.isEmpty !=
+            widget.posState.tables.isEmpty &&
+        _lastResult == null) {
+      _includeTables = widget.posState.tables.isEmpty;
+    }
+  }
+
+  bool get _isBuffet =>
+      _templateType == BusinessType.buffetClassic ||
+      _templateType == BusinessType.buffetQr;
+
+  bool get _hasAnySelected =>
+      _includeAddons ||
+      (_isBuffet && (_includePackages || _includeTables)) ||
+      (_templateType == BusinessType.buffetQr && _includeQrMenu);
+
+  void _selectTemplate(BusinessType type) {
+    setState(() {
+      _templateType = type;
+      _includeAddons = true;
+      _includePackages = true;
+      _includeQrMenu = true;
+      _includeTables = widget.posState.tables.isEmpty;
+      _lastResult = null;
+    });
+  }
+
+  Future<void> _handleImport() async {
+    setState(() => _importing = true);
+    try {
+      final res = await widget.onImportTemplate(
+        businessType: _templateType,
+        includeAddons: _includeAddons,
+        includePackages: _isBuffet && _includePackages,
+        includeTables: _isBuffet && _includeTables,
+        includeQrMenu: _templateType == BusinessType.buffetQr && _includeQrMenu,
+      );
+      if (mounted && res != null) {
+        setState(() {
+          _lastResult = res;
+          _includeTables = widget.posState.tables.isEmpty;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
+  }
+
+  Widget _sectionCheckbox(
+    BuildContext context, {
+    required Key checkboxKey,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    required String label,
+  }) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    final busy = widget.isSaving || _importing;
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+      onTap: busy ? null : () => onChanged(!value),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppDimensions.spaceHalf),
+        child: Row(
+          children: [
+            Checkbox(
+              key: checkboxKey,
+              value: value,
+              onChanged: busy ? null : (v) => onChanged(v ?? false),
+            ),
+            Expanded(
+              child: Text(label, style: tt.bodyMedium?.copyWith(color: t.ink)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    final busy = widget.isSaving || _importing;
+    final currentShopType = widget.posState.shop.businessType;
+    final existingTablesCount = widget.posState.tables.length;
+    final addonsCount = _isBuffet ? 3 : 8;
+
+    final addedCount = _lastResult == null
+        ? 0
+        : (_lastResult!['packages'] ?? 0) +
+              (_lastResult!['addons'] ?? 0) +
+              (_lastResult!['tables'] ?? 0) +
+              (_lastResult!['qr_menu_items'] ?? 0);
+
+    return SetupCard(
+      key: const ValueKey('setup-template-import-card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: AppDimensions.space3,
+            runSpacing: AppDimensions.space2,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'นำเข้าชุดเมนูสำเร็จรูป (พร้อมขาย)',
+                      style: tt.titleMedium?.copyWith(
+                        color: t.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.spaceHalf),
+                    Text(
+                      'เลือกชุดเมนูพร้อมรูปภาพและตัวเลือกเสริมเพื่อใช้งานทันที '
+                      'รายการที่มีชื่อซ้ำอยู่แล้วจะถูกข้ามให้อัตโนมัติ',
+                      style: tt.bodySmall?.copyWith(color: t.muted),
+                    ),
+                  ],
+                ),
+              ),
+              Btn(
+                key: const ValueKey('setup-template-import-btn'),
+                label: 'นำเข้าชุดเมนูที่เลือก',
+                kind: BtnKind.primary,
+                icon: 'plus',
+                loading: _importing,
+                disabled: busy || !_hasAnySelected,
+                onPressed: _handleImport,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppDimensions.space3),
+          Wrap(
+            spacing: AppDimensions.space2,
+            runSpacing: AppDimensions.space2,
+            children: [
+              for (final opt in _kModes)
+                _templateChip(
+                  context,
+                  opt,
+                  selected: _templateType == opt.type,
+                  isCurrentShopMode: currentShopType == opt.type,
+                  disabled: busy,
+                ),
+            ],
+          ),
+          const SizedBox(height: AppDimensions.space3),
+          Container(
+            padding: const EdgeInsets.all(AppDimensions.space3),
+            decoration: BoxDecoration(
+              color: t.surface2,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+              border: Border.all(color: t.line),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'เลือกส่วนที่ต้องการนำเข้า',
+                  style: tt.labelLarge?.copyWith(
+                    color: t.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: AppDimensions.space1),
+                _sectionCheckbox(
+                  context,
+                  checkboxKey: const ValueKey('setup-template-include-addons'),
+                  value: _includeAddons,
+                  onChanged: (v) => setState(() => _includeAddons = v),
+                  label: 'เมนู/สินค้า ($addonsCount รายการ)',
+                ),
+                if (_isBuffet)
+                  _sectionCheckbox(
+                    context,
+                    checkboxKey: const ValueKey(
+                      'setup-template-include-packages',
+                    ),
+                    value: _includePackages,
+                    onChanged: (v) => setState(() => _includePackages = v),
+                    label: 'แพ็กเกจบุฟเฟต์ (2 แพ็กเกจ)',
+                  ),
+                if (_templateType == BusinessType.buffetQr)
+                  _sectionCheckbox(
+                    context,
+                    checkboxKey: const ValueKey('setup-template-include-qr'),
+                    value: _includeQrMenu,
+                    onChanged: (v) => setState(() => _includeQrMenu = v),
+                    label: 'เมนูสั่งผ่าน QR (12 รายการ)',
+                  ),
+                if (_isBuffet)
+                  _sectionCheckbox(
+                    context,
+                    checkboxKey: const ValueKey(
+                      'setup-template-include-tables',
+                    ),
+                    value: _includeTables,
+                    onChanged: (v) => setState(() => _includeTables = v),
+                    label: existingTablesCount == 0
+                        ? 'โต๊ะ T01–T08 (8 โต๊ะ)'
+                        : 'โต๊ะ T01–T08 (8 โต๊ะ · ร้านมีโต๊ะอยู่แล้ว '
+                              '$existingTablesCount โต๊ะ)',
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppDimensions.space2_5),
+          Container(
+            key: const ValueKey('setup-template-cost-note'),
+            padding: const EdgeInsets.all(AppDimensions.space2_5),
+            decoration: BoxDecoration(
+              color: t.surface2,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+              border: Border.all(color: t.line),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppIcon('alert', size: AppDimensions.iconSm, color: t.muted),
+                const SizedBox(width: AppDimensions.space2),
+                Expanded(
+                  child: Text(
+                    'สินค้าที่นำเข้าจะตั้งต้นทุนเป็น 0฿ '
+                    'เพื่อให้กรอกต้นทุนจริงก่อนดูกำไรสุทธิ',
+                    style: tt.bodySmall?.copyWith(color: t.muted),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_lastResult != null) ...[
+            const SizedBox(height: AppDimensions.space2_5),
+            Container(
+              key: const ValueKey('setup-template-import-result'),
+              padding: const EdgeInsets.all(AppDimensions.space3),
+              decoration: BoxDecoration(
+                color: addedCount > 0 ? t.successSoft : t.surface2,
+                borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+                border: Border.all(color: addedCount > 0 ? t.success : t.line),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppIcon(
+                    addedCount > 0 ? 'check' : 'alert',
+                    size: AppDimensions.iconSm,
+                    color: addedCount > 0 ? t.successInk : t.muted,
+                  ),
+                  const SizedBox(width: AppDimensions.space2),
+                  Expanded(
+                    child: Text(
+                      formatTemplateImportSummary(_lastResult!),
+                      style: tt.bodySmall?.copyWith(
+                        color: addedCount > 0 ? t.successInk : t.ink,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _templateChip(
+    BuildContext context,
+    _ModeOption opt, {
+    required bool selected,
+    required bool isCurrentShopMode,
+    required bool disabled,
+  }) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    final radius = BorderRadius.circular(AppDimensions.radiusMd);
+    return Material(
+      color: selected ? t.primarySoft : t.surface,
+      borderRadius: radius,
+      child: InkWell(
+        key: ValueKey('setup-template-type-${opt.type.code}'),
+        borderRadius: radius,
+        onTap: disabled ? null : () => _selectTemplate(opt.type),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.space3,
+            vertical: AppDimensions.space2,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(
+              color: selected ? t.primary : t.line,
+              width: selected
+                  ? AppDimensions.borderThick
+                  : AppDimensions.borderThin,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppIcon(
+                opt.icon,
+                size: AppDimensions.iconSm,
+                color: selected ? t.primaryInk : t.muted,
+              ),
+              const SizedBox(width: AppDimensions.space1_5),
+              Text(
+                opt.title,
+                style: tt.labelLarge?.copyWith(
+                  color: selected ? t.primaryInk : t.ink,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (isCurrentShopMode) ...[
+                const SizedBox(width: AppDimensions.space1_5),
+                const Pill(tone: PillTone.green, child: Text('โหมดร้าน')),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

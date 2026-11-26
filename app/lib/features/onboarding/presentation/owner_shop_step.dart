@@ -239,7 +239,8 @@ class _OwnerShopStepState extends State<OwnerShopStep> {
                 ),
                 Expanded(
                   child: Text(
-                    'สร้างเมนูตัวอย่างพร้อมขายทันที (ลบออกได้ใน 1 คลิก)',
+                    'นำเข้าชุดเมนู Template พร้อมขายทันที '
+                    '(ตั้งต้นทุนสินค้าเพิ่มทีหลังได้)',
                     style: tt.bodySmall?.copyWith(color: t.ink),
                   ),
                 ),

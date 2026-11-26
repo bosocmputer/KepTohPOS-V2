@@ -67,7 +67,17 @@ abstract interface class PosSetupCommands {
   });
 
   /// Seeds sample catalog data (`isSample = true`) for [businessType].
-  Future<Map<String, int>> seedBusinessTemplate(BusinessType businessType);
+  /// Seeds catalog template data matching [businessType].
+  ///
+  /// Defaults to ready-to-sell items (`asSample: false`, `cost = 0`).
+  Future<Map<String, int>> seedBusinessTemplate(
+    BusinessType businessType, {
+    bool asSample = false,
+    bool includeTables = true,
+    bool includePackages = true,
+    bool includeAddons = true,
+    bool includeQrMenu = true,
+  });
 
   /// Removes sample catalog data (`isSample = true`) without touching sales.
   Future<Map<String, int>> clearSampleData();

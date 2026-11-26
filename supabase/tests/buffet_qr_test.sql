@@ -66,9 +66,9 @@ select is(
 );
 -- 2
 select is(
-  (select count(*)::int from qr_menu_items where shop_id = tests.val('shop_a')::uuid and is_sample),
+  (select count(*)::int from qr_menu_items where shop_id = tests.val('shop_a')::uuid and not is_sample),
   12,
-  'buffet_qr สร้าง qr_menu_items ตัวอย่างครบ 12 รายการ'
+  'buffet_qr สร้าง qr_menu_items พร้อมขายครบ 12 รายการ (is_sample = false)'
 );
 -- 3
 select is(
@@ -409,6 +409,16 @@ select is(
   'ERR:22023',
   'issue_table_qr_token ปฏิเสธเมื่อโต๊ะปิดแล้ว'
 );
+
+-- จำลองร้านเก่าที่ยังมี 12 qr_menu_items ตัวอย่าง (is_sample = true) ก่อนทดสอบ clear_sample_data
+update qr_menu_items
+set is_sample = true
+where shop_id = tests.val('shop_a')::uuid
+  and id not in (
+    '20000000-0000-0000-0000-000000000001',
+    '20000000-0000-0000-0000-000000000002',
+    '20000000-0000-0000-0000-000000000003'
+  );
 
 -- 66..67: clear_sample_data ลบ 12 qr_menu_items ตัวอย่างโดยไม่กระทบประวัติ qr_order_items
 select tests.set_val('clear_a', tests.owner_a(format($$select clear_sample_data(%L)::text$$, tests.val('shop_a'))));

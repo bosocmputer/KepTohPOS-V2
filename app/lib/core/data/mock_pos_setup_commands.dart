@@ -111,10 +111,25 @@ mixin MockPosSetupCommands implements PosRepository {
 
   @override
   Future<Map<String, int>> seedBusinessTemplate(
-    BusinessType businessType,
-  ) async {
+    BusinessType businessType, {
+    bool asSample = false,
+    bool includeTables = true,
+    bool includePackages = true,
+    bool includeAddons = true,
+    bool includeQrMenu = true,
+  }) async {
     late Map<String, int> counts;
-    update((s) => counts = seedBusinessTemplateInState(s, businessType));
+    update(
+      (s) => counts = seedBusinessTemplateInState(
+        s,
+        businessType,
+        asSample: asSample,
+        includeTables: includeTables,
+        includePackages: includePackages,
+        includeAddons: includeAddons,
+        includeQrMenu: includeQrMenu,
+      ),
+    );
     return counts;
   }
 

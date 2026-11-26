@@ -148,21 +148,32 @@ void updateShopBusinessTypeInState(
   );
 }
 
-/// Seeds sample catalog items (`isSample = true`) matching [businessType].
+/// Seeds catalog template items matching [businessType].
+///
+/// Defaults to ready-to-sell items (`asSample = false`, `addons.cost = 0`).
 Map<String, int> seedBusinessTemplateInState(
   PosState s,
-  BusinessType businessType,
-) {
+  BusinessType businessType, {
+  bool asSample = false,
+  bool includeTables = true,
+  bool includePackages = true,
+  bool includeAddons = true,
+  bool includeQrMenu = true,
+}) {
   var addedPackages = 0;
   var addedAddons = 0;
   var addedTables = 0;
   var addedQrMenuItems = 0;
+  var skipped = 0;
+
+  int effectiveCost(int sampleCost) => asSample ? sampleCost : 0;
 
   void addPkg(PackageItem pkg) {
     final norm = pkg.name.trim().toLowerCase();
     if (s.packages.any(
       (p) => p.id == pkg.id || p.name.trim().toLowerCase() == norm,
     )) {
+      skipped++;
       return;
     }
     s.packages.add(pkg);
@@ -174,6 +185,7 @@ Map<String, int> seedBusinessTemplateInState(
     if (s.addons.any(
       (a) => a.id == addon.id || a.name.trim().toLowerCase() == norm,
     )) {
+      skipped++;
       return;
     }
     s.addons.add(addon);
@@ -185,6 +197,7 @@ Map<String, int> seedBusinessTemplateInState(
     if (s.tables.any(
       (t) => t.id == table.id || t.name.trim().toLowerCase() == norm,
     )) {
+      skipped++;
       return;
     }
     s.tables.add(table);
@@ -196,6 +209,7 @@ Map<String, int> seedBusinessTemplateInState(
     if (s.qrMenuItems.any(
       (q) => q.id == item.id || q.name.trim().toLowerCase() == norm,
     )) {
+      skipped++;
       return;
     }
     s.qrMenuItems.add(item);
@@ -243,74 +257,81 @@ Map<String, int> seedBusinessTemplateInState(
   switch (businessType) {
     case BusinessType.buffetClassic:
     case BusinessType.buffetQr:
-      addPkg(
-        const PackageItem(
-          id: 'sample-pkg-std',
-          name: 'บุฟเฟต์มาตรฐาน (ตัวอย่าง)',
-          adultPrice: 29900,
-          childPrice: 15900,
-          timeLimit: 90,
-          isSample: true,
-        ),
-      );
-      addPkg(
-        const PackageItem(
-          id: 'sample-pkg-vip',
-          name: 'บุฟเฟต์พรีเมียมทะเล (ตัวอย่าง)',
-          adultPrice: 39900,
-          childPrice: 19900,
-          timeLimit: 120,
-          isSample: true,
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-ad-ice',
-          name: 'น้ำแข็ง',
-          category: 'เครื่องดื่ม',
-          price: 2000,
-          cost: 500,
-          stock: 50,
-          isSample: true,
-          imageUrl: '/images/templates/ice-bucket.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-ad-water',
-          name: 'น้ำเปล่า',
-          category: 'เครื่องดื่ม',
-          price: 1500,
-          cost: 500,
-          stock: 48,
-          isSample: true,
-          imageUrl: '/images/templates/drinking-water.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-ad-soft-drink',
-          name: 'น้ำอัดลม',
-          category: 'เครื่องดื่ม',
-          price: 2500,
-          cost: 1200,
-          stock: 48,
-          isSample: true,
-          imageUrl: '/images/templates/soft-drink.webp',
-        ),
-      );
-      for (var i = 1; i <= 4; i++) {
-        addTable(
-          DiningTable(
-            id: 'sample-t$i',
-            name: 'ตัวอย่าง T$i',
-            seats: 4,
-            zone: 'ในร้าน',
-            isSample: true,
+      if (includePackages) {
+        addPkg(
+          PackageItem(
+            id: 'tpl-pkg-std',
+            name: 'บุฟเฟต์ 199฿',
+            adultPrice: 19900,
+            childPrice: 9900,
+            timeLimit: 90,
+            isSample: asSample,
+          ),
+        );
+        addPkg(
+          PackageItem(
+            id: 'tpl-pkg-vip',
+            name: 'บุฟเฟต์พรีเมียม 299฿',
+            adultPrice: 29900,
+            childPrice: 14900,
+            timeLimit: 120,
+            isSample: asSample,
           ),
         );
       }
-      if (businessType == BusinessType.buffetQr) {
+      if (includeAddons) {
+        addAddon(
+          AddonItem(
+            id: 'sample-ad-ice',
+            name: 'น้ำแข็ง',
+            category: 'เครื่องดื่ม',
+            price: 2000,
+            cost: effectiveCost(500),
+            stock: 50,
+            isSample: asSample,
+            imageUrl: '/images/templates/ice-bucket.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-ad-water',
+            name: 'น้ำเปล่า',
+            category: 'เครื่องดื่ม',
+            price: 1500,
+            cost: effectiveCost(500),
+            stock: 48,
+            isSample: asSample,
+            imageUrl: '/images/templates/drinking-water.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-ad-soft-drink',
+            name: 'น้ำอัดลม',
+            category: 'เครื่องดื่ม',
+            price: 2500,
+            cost: effectiveCost(1200),
+            stock: 48,
+            isSample: asSample,
+            imageUrl: '/images/templates/soft-drink.webp',
+          ),
+        );
+      }
+      if (includeTables) {
+        for (var i = 1; i <= 8; i++) {
+          final code = i.toString().padLeft(2, '0');
+          addTable(
+            DiningTable(
+              id: 'tpl-t$code',
+              name: 'T$code',
+              seats: 4,
+              zone: 'โซนหลัก',
+              isSample: asSample,
+            ),
+          );
+        }
+      }
+      if (businessType == BusinessType.buffetQr && includeQrMenu) {
         const qrSamples = <(String, String, String, int, int, String)>[
           (
             'sample-qr-1',
@@ -417,7 +438,7 @@ Map<String, int> seedBusinessTemplateInState(
               category: category,
               name: name,
               priceExtra: priceExtra,
-              isSample: true,
+              isSample: asSample,
               sortOrder: order,
               imageUrl: imageUrl,
             ),
@@ -425,217 +446,210 @@ Map<String, int> seedBusinessTemplateInState(
         }
       }
     case BusinessType.drinkStall:
-      addAddon(
-        AddonItem(
-          id: 'sample-dr-thai-tea',
-          name: 'ชาไทย',
-          category: 'ชา',
-          price: 4500,
-          cost: 1500,
-          stock: 50,
-          isSample: true,
-          modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
-          imageUrl: '/images/templates/thai-tea.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-dr-green-tea',
-          name: 'ชาเขียว',
-          category: 'ชา',
-          price: 4500,
-          cost: 1500,
-          stock: 50,
-          isSample: true,
-          modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
-          imageUrl: '/images/templates/green-tea.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-dr-latte',
-          name: 'อเมริกาโน่',
-          category: 'กาแฟ',
-          price: 5000,
-          cost: 1600,
-          stock: 50,
-          isSample: true,
-          modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
-          imageUrl: '/images/templates/americano.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-dr-cocoa',
-          name: 'โกโก้',
-          category: 'นม/โกโก้',
-          price: 4500,
-          cost: 1600,
-          stock: 50,
-          isSample: true,
-          modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
-          imageUrl: '/images/templates/cocoa.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-dr-fresh-milk',
-          name: 'นมสด',
-          category: 'นม/โกโก้',
-          price: 4000,
-          cost: 1400,
-          stock: 50,
-          isSample: true,
-          modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
-          imageUrl: '/images/templates/fresh-milk.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-dr-pink-milk',
-          name: 'นมชมพู',
-          category: 'นม/โกโก้',
-          price: 4000,
-          cost: 1300,
-          stock: 50,
-          isSample: true,
-          modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
-          imageUrl: '/images/templates/pink-milk.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-dr-lemon-tea',
-          name: 'ชามะนาว',
-          category: 'ชา',
-          price: 4500,
-          cost: 1400,
-          stock: 50,
-          isSample: true,
-          modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
-          imageUrl: '/images/templates/lemon-tea.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-dr-red-soda',
-          name: 'น้ำแดงโซดา',
-          category: 'โซดา',
-          price: 4000,
-          cost: 1200,
-          stock: 50,
-          isSample: true,
-          modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
-          imageUrl: '/images/templates/red-soda.webp',
-        ),
-      );
+      if (includeAddons) {
+        addAddon(
+          AddonItem(
+            id: 'sample-dr-thai-tea',
+            name: 'ชาไทย',
+            category: 'ชา',
+            price: 4500,
+            cost: effectiveCost(1500),
+            stock: 50,
+            isSample: asSample,
+            modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
+            imageUrl: '/images/templates/thai-tea.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-dr-green-tea',
+            name: 'ชาเขียว',
+            category: 'ชา',
+            price: 4500,
+            cost: effectiveCost(1500),
+            stock: 50,
+            isSample: asSample,
+            modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
+            imageUrl: '/images/templates/green-tea.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-dr-latte',
+            name: 'อเมริกาโน่',
+            category: 'กาแฟ',
+            price: 5000,
+            cost: effectiveCost(1600),
+            stock: 50,
+            isSample: asSample,
+            modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
+            imageUrl: '/images/templates/americano.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-dr-cocoa',
+            name: 'โกโก้',
+            category: 'นม/โกโก้',
+            price: 4500,
+            cost: effectiveCost(1600),
+            stock: 50,
+            isSample: asSample,
+            modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
+            imageUrl: '/images/templates/cocoa.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-dr-fresh-milk',
+            name: 'นมสด',
+            category: 'นม/โกโก้',
+            price: 4000,
+            cost: effectiveCost(1400),
+            stock: 50,
+            isSample: asSample,
+            modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
+            imageUrl: '/images/templates/fresh-milk.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-dr-pink-milk',
+            name: 'นมชมพู',
+            category: 'นม/โกโก้',
+            price: 4000,
+            cost: effectiveCost(1300),
+            stock: 50,
+            isSample: asSample,
+            modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
+            imageUrl: '/images/templates/pink-milk.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-dr-lemon-tea',
+            name: 'ชามะนาว',
+            category: 'ชา',
+            price: 4500,
+            cost: effectiveCost(1400),
+            stock: 50,
+            isSample: asSample,
+            modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
+            imageUrl: '/images/templates/lemon-tea.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-dr-red-soda',
+            name: 'น้ำแดงโซดา',
+            category: 'โซดา',
+            price: 4000,
+            cost: effectiveCost(1200),
+            stock: 50,
+            isSample: asSample,
+            modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
+            imageUrl: '/images/templates/red-soda.webp',
+          ),
+        );
+      }
     case BusinessType.generalPos:
-      addAddon(
-        AddonItem(
-          id: 'sample-gp-kaprao',
-          name: 'ข้าวกะเพราหมูสับ',
-          category: 'อาหารจานเดียว',
-          price: 6000,
-          cost: 2500,
-          stock: 30,
-          isSample: true,
-          modifierGroups: const <ModifierGroup>[spiceGroup, eggGroup],
-          imageUrl: '/images/templates/kaprao-pork.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-gp-fried-rice',
-          name: 'ข้าวผัดหมู',
-          category: 'อาหารจานเดียว',
-          price: 6000,
-          cost: 2400,
-          stock: 30,
-          isSample: true,
-          modifierGroups: const <ModifierGroup>[eggGroup],
-          imageUrl: '/images/templates/fried-rice-pork.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-gp-omelette',
-          name: 'ข้าวไข่เจียวหมูสับ',
-          category: 'อาหารจานเดียว',
-          price: 5000,
-          cost: 1800,
-          stock: 30,
-          isSample: true,
-          imageUrl: '/images/templates/omelette-rice.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-gp-water',
-          name: 'น้ำเปล่า',
-          category: 'เครื่องดื่ม',
-          price: 1500,
-          cost: 500,
-          stock: 48,
-          isSample: true,
-          imageUrl: '/images/templates/drinking-water.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-gp-thai-tea',
-          name: 'ชาเย็น',
-          category: 'เครื่องดื่ม',
-          price: 3500,
-          cost: 1200,
-          stock: 30,
-          isSample: true,
-          imageUrl: '/images/templates/thai-tea.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-gp-iced-coffee',
-          name: 'กาแฟเย็น',
-          category: 'เครื่องดื่ม',
-          price: 4500,
-          cost: 1500,
-          stock: 30,
-          isSample: true,
-          imageUrl: '/images/templates/iced-coffee.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-gp-toast',
-          name: 'ขนมปังปิ้งเนยนม',
-          category: 'ขนม',
-          price: 3500,
-          cost: 1200,
-          stock: 25,
-          isSample: true,
-          imageUrl: '/images/templates/butter-milk-toast.webp',
-        ),
-      );
-      addAddon(
-        AddonItem(
-          id: 'sample-gp-brownie',
-          name: 'บราวนี่',
-          category: 'ขนม',
-          price: 4500,
-          cost: 1800,
-          stock: 20,
-          isSample: true,
-          imageUrl: '/images/templates/brownie.webp',
-        ),
-      );
-      for (var i = 1; i <= 2; i++) {
-        addTable(
-          DiningTable(
-            id: 'sample-gp-t$i',
-            name: 'ตัวอย่าง โต๊ะ $i',
-            seats: 4,
-            zone: 'ในร้าน',
-            isSample: true,
+      if (includeAddons) {
+        addAddon(
+          AddonItem(
+            id: 'sample-gp-kaprao',
+            name: 'ข้าวกะเพราหมูสับ',
+            category: 'อาหารจานเดียว',
+            price: 6000,
+            cost: effectiveCost(2500),
+            stock: 30,
+            isSample: asSample,
+            modifierGroups: const <ModifierGroup>[spiceGroup, eggGroup],
+            imageUrl: '/images/templates/kaprao-pork.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-gp-fried-rice',
+            name: 'ข้าวผัดหมู',
+            category: 'อาหารจานเดียว',
+            price: 6000,
+            cost: effectiveCost(2400),
+            stock: 30,
+            isSample: asSample,
+            modifierGroups: const <ModifierGroup>[eggGroup],
+            imageUrl: '/images/templates/fried-rice-pork.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-gp-omelette',
+            name: 'ข้าวไข่เจียวหมูสับ',
+            category: 'อาหารจานเดียว',
+            price: 5000,
+            cost: effectiveCost(1800),
+            stock: 30,
+            isSample: asSample,
+            imageUrl: '/images/templates/omelette-rice.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-gp-water',
+            name: 'น้ำเปล่า',
+            category: 'เครื่องดื่ม',
+            price: 1500,
+            cost: effectiveCost(500),
+            stock: 48,
+            isSample: asSample,
+            imageUrl: '/images/templates/drinking-water.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-gp-thai-tea',
+            name: 'ชาเย็น',
+            category: 'เครื่องดื่ม',
+            price: 3500,
+            cost: effectiveCost(1200),
+            stock: 30,
+            isSample: asSample,
+            imageUrl: '/images/templates/thai-tea.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-gp-iced-coffee',
+            name: 'กาแฟเย็น',
+            category: 'เครื่องดื่ม',
+            price: 4500,
+            cost: effectiveCost(1500),
+            stock: 30,
+            isSample: asSample,
+            imageUrl: '/images/templates/iced-coffee.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-gp-toast',
+            name: 'ขนมปังปิ้งเนยนม',
+            category: 'ขนม',
+            price: 3500,
+            cost: effectiveCost(1200),
+            stock: 25,
+            isSample: asSample,
+            imageUrl: '/images/templates/butter-milk-toast.webp',
+          ),
+        );
+        addAddon(
+          AddonItem(
+            id: 'sample-gp-brownie',
+            name: 'บราวนี่',
+            category: 'ขนม',
+            price: 4500,
+            cost: effectiveCost(1800),
+            stock: 20,
+            isSample: asSample,
+            imageUrl: '/images/templates/brownie.webp',
           ),
         );
       }
@@ -646,7 +660,34 @@ Map<String, int> seedBusinessTemplateInState(
     'addons': addedAddons,
     'tables': addedTables,
     'qr_menu_items': addedQrMenuItems,
+    'skipped': skipped,
   };
+}
+
+/// Formats a concise Thai summary for template import results returned by
+/// `seedBusinessTemplate` / `seedBusinessTemplateInState`.
+String formatTemplateImportSummary(Map<String, int> counts) {
+  final pkg = counts['packages'] ?? 0;
+  final ad = counts['addons'] ?? 0;
+  final tb = counts['tables'] ?? 0;
+  final qr = counts['qr_menu_items'] ?? 0;
+  final skipped = counts['skipped'] ?? 0;
+  final addedTotal = pkg + ad + tb + qr;
+  if (addedTotal == 0 && skipped > 0) {
+    return 'มีรายการในชุด Template นี้อยู่ครบแล้ว '
+        '(ข้ามชื่อซ้ำ $skipped รายการ)';
+  }
+  if (addedTotal == 0) {
+    return 'ไม่มีรายการใหม่ที่นำเข้า';
+  }
+  final parts = <String>[
+    if (ad > 0) 'เมนู/สินค้า $ad รายการ',
+    if (pkg > 0) 'แพ็กเกจ $pkg รายการ',
+    if (qr > 0) 'เมนู QR $qr รายการ',
+    if (tb > 0) 'โต๊ะ $tb โต๊ะ',
+  ];
+  final skipSuffix = skipped > 0 ? ' · ข้ามชื่อซ้ำ $skipped รายการ' : '';
+  return 'นำเข้าเพิ่ม $addedTotal รายการ (${parts.join(' · ')})$skipSuffix';
 }
 
 /// Removes only catalog records flagged with `isSample == true`, without

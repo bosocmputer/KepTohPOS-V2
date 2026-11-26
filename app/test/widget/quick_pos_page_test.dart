@@ -46,7 +46,7 @@ PosState _makeDrinkStallState({
     expenseTypes: const <ExpenseType>[],
     fixedCosts: const <FixedCostItem>[],
   );
-  seedBusinessTemplateInState(state, BusinessType.drinkStall);
+  seedBusinessTemplateInState(state, BusinessType.drinkStall, asSample: true);
   if (openShiftNow) {
     openShift(
       state,

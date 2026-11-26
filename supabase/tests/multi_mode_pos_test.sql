@@ -63,9 +63,9 @@ select is(
   'สร้างร้านโหมด drink_stall สำเร็จ'
 );
 select is(
-  (select count(*)::int from addons where shop_id = tests.val('shop_drink')::uuid and is_sample),
+  (select count(*)::int from addons where shop_id = tests.val('shop_drink')::uuid and not is_sample),
   8,
-  'drink_stall สร้างเครื่องดื่มตัวอย่าง 8 รายการ'
+  'drink_stall สร้างเครื่องดื่มพร้อมขาย 8 รายการ (is_sample = false)'
 );
 select is(
   (select jsonb_array_length(modifier_groups) from addons where shop_id = tests.val('shop_drink')::uuid and name = 'ชาไทย'),
@@ -79,19 +79,19 @@ select is(
 );
 
 select is(
-  (select count(*)::int from dining_tables where shop_id = tests.val('shop_buffet')::uuid and is_sample),
+  (select count(*)::int from dining_tables where shop_id = tests.val('shop_buffet')::uuid and not is_sample),
   8,
-  'buffet_classic สร้างโต๊ะตัวอย่าง T01-T08 ครบ 8 โต๊ะ'
+  'buffet_classic สร้างโต๊ะพร้อมใช้งาน T01-T08 ครบ 8 โต๊ะ (is_sample = false)'
 );
 select is(
-  (select count(*)::int from packages where shop_id = tests.val('shop_buffet')::uuid and is_sample),
+  (select count(*)::int from packages where shop_id = tests.val('shop_buffet')::uuid and not is_sample),
   2,
-  'buffet_classic สร้างแพ็กเกจตัวอย่าง 2 รายการ'
+  'buffet_classic สร้างแพ็กเกจพร้อมขาย 2 รายการ (is_sample = false)'
 );
 select is(
-  (select count(*)::int from addons where shop_id = tests.val('shop_buffet')::uuid and is_sample),
+  (select count(*)::int from addons where shop_id = tests.val('shop_buffet')::uuid and not is_sample),
   3,
-  'buffet_classic สร้างเมนูเสริมตัวอย่าง 3 รายการ'
+  'buffet_classic สร้างเมนูเสริมพร้อมขาย 3 รายการ (is_sample = false)'
 );
 
 select is(
@@ -472,6 +472,12 @@ select is(
   'ERR:42501',
   'เครื่อง POS เปลี่ยน business_type ไม่ได้'
 );
+
+-- จำลองร้านเก่าที่ยังมีข้อมูลตัวอย่าง (is_sample = true) ก่อนตรวจ guard + clear_sample_data
+update dining_tables set is_sample = true where shop_id = tests.val('shop_buffet')::uuid;
+update packages set is_sample = true where shop_id = tests.val('shop_buffet')::uuid;
+update addons set is_sample = true where shop_id = tests.val('shop_buffet')::uuid;
+update addons set is_sample = true where shop_id = tests.val('shop_drink')::uuid;
 
 -- บล็อกเมื่อมีโต๊ะเปิดอยู่ที่ shop_buffet (แม้ยังไม่มีกะเปิด)
 select tests.set_val('sample_table_b', (select id::text from dining_tables where shop_id = tests.val('shop_buffet')::uuid and is_sample order by name limit 1));

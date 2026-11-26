@@ -510,6 +510,7 @@ void main() {
 
         final seeded = await repo.seedBusinessTemplate(
           BusinessType.buffetClassic,
+          asSample: true,
         );
         expect(seeded['packages'], greaterThan(0));
         expect(seeded['tables'], greaterThan(0));
@@ -558,6 +559,55 @@ void main() {
         expect(repo.state.sales.length, initialSalesCount);
       },
     );
+
+    test('seedBusinessTemplate defaults to isSample=false, cost=0, and '
+        'supports selective section import with duplicate skipping', () async {
+      final repo =
+          MockPosRepository.createFallback(now: DateTime(2026, 11, 26, 10))
+            ..update((s) {
+              s.packages.clear();
+              s.addons.clear();
+              s.tables.clear();
+              s.qrMenuItems.clear();
+            });
+
+      final first = await repo.seedBusinessTemplate(
+        BusinessType.buffetQr,
+        includeTables: false,
+      );
+      expect(first['tables'], 0);
+      expect(first['packages'], 2);
+      expect(first['addons'], 3);
+      expect(first['qr_menu_items'], 12);
+      expect(first['skipped'], 0);
+      expect(repo.state.tables, isEmpty);
+      expect(repo.state.packages.every((p) => !p.isSample), isTrue);
+      expect(
+        repo.state.addons.every((a) => !a.isSample && a.cost == 0),
+        isTrue,
+      );
+      expect(repo.state.qrMenuItems.every((q) => !q.isSample), isTrue);
+
+      final tablesOnly = await repo.seedBusinessTemplate(
+        BusinessType.buffetQr,
+        includePackages: false,
+        includeAddons: false,
+        includeQrMenu: false,
+      );
+      expect(tablesOnly['tables'], 8);
+      expect(tablesOnly['packages'], 0);
+      expect(tablesOnly['addons'], 0);
+      expect(tablesOnly['qr_menu_items'], 0);
+      expect(repo.state.tables.length, 8);
+      expect(repo.state.tables.every((t) => !t.isSample), isTrue);
+
+      final duplicate = await repo.seedBusinessTemplate(BusinessType.buffetQr);
+      expect(duplicate['tables'], 0);
+      expect(duplicate['packages'], 0);
+      expect(duplicate['addons'], 0);
+      expect(duplicate['qr_menu_items'], 0);
+      expect(duplicate['skipped'], 25);
+    });
   });
 
   group('Roles & SyncCenter multi-mode integration', () {

@@ -152,6 +152,10 @@ void main() {
         find.byKey(const ValueKey('onboarding-seed-template-checkbox')),
       );
       expect(checkbox.value, isTrue);
+      expect(
+        find.textContaining('นำเข้าชุดเมนู Template พร้อมขายทันที'),
+        findsOneWidget,
+      );
 
       await tester.enterText(
         find.byKey(const ValueKey('shop-name-input')),
@@ -642,8 +646,12 @@ void main() {
         find.byKey(const ValueKey('setup-mode-seed-checkbox')),
       );
       expect(seedCb.value, isFalse);
+      expect(
+        find.text('นำเข้าชุดเมนู Template พร้อมขายของโหมดใหม่ด้วย'),
+        findsOneWidget,
+      );
 
-      // Opt in to seed drink_stall sample items
+      // Opt in to seed ready-to-sell drink_stall template items
       await tester.tap(find.byKey(const ValueKey('setup-mode-seed-checkbox')));
       await tester.pumpAndSettle();
       await tester.tap(
@@ -653,7 +661,9 @@ void main() {
 
       expect(repo.state.shop.businessType, BusinessType.drinkStall);
       expect(repo.state.sales.length, billsBefore);
-      expect(repo.state.addons.any((a) => a.isSample), isTrue);
+      final thaiTea = repo.state.addons.firstWhere((a) => a.name == 'ชาไทย');
+      expect(thaiTea.isSample, isFalse);
+      expect(thaiTea.cost, 0);
     });
 
     testWidgets('clears sample data via confirm modal and shows Thai guard '
@@ -662,7 +672,10 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       final repo = _buildRepo(fixedNow: fixedNow);
-      await repo.seedBusinessTemplate(BusinessType.buffetClassic);
+      await repo.seedBusinessTemplate(
+        BusinessType.buffetClassic,
+        asSample: true,
+      );
       final nonSamplePkgCount = repo.state.packages
           .where((p) => !p.isSample)
           .length;
@@ -693,7 +706,10 @@ void main() {
       expect(repo.state.packages.length, nonSamplePkgCount);
 
       // Re-seed and open a sample table -> clearSampleData must show guard
-      await repo.seedBusinessTemplate(BusinessType.buffetClassic);
+      await repo.seedBusinessTemplate(
+        BusinessType.buffetClassic,
+        asSample: true,
+      );
       final sampleTable = repo.state.tables.firstWhere((t) => t.isSample);
       await repo.sendOrderRound(
         table: sampleTable,
@@ -893,5 +909,136 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  group('SetupTemplateImportCard selective ready-to-sell import', () {
+    testWidgets(
+      'imports ready-to-sell items (isSample=false, cost=0), unchecks tables '
+      'by default when tables exist, skips duplicates, and hides sample banner',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final repo = _buildRepo(fixedNow: fixedNow)
+          ..update((s) {
+            s.packages.clear();
+            s.addons.clear();
+            s.qrMenuItems.clear();
+            // Shop already has 1 table -> tables checkbox should default false
+            s.tables
+              ..clear()
+              ..add(
+                const DiningTable(
+                  id: 't-own-1',
+                  name: 'A1',
+                  seats: 4,
+                  zone: 'ในร้าน',
+                ),
+              );
+          });
+
+        await tester.pumpWidget(_wrapApp(SetupPage(repo: repo)));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('setup-template-import-card')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('setup-clear-sample-btn')),
+          findsNothing,
+        );
+        expect(
+          find.textContaining('สินค้าที่นำเข้าจะตั้งต้นทุนเป็น 0฿'),
+          findsOneWidget,
+        );
+
+        final tablesCb = tester.widget<Checkbox>(
+          find.byKey(const ValueKey('setup-template-include-tables')),
+        );
+        expect(tablesCb.value, isFalse);
+
+        final importBtn = find.byKey(
+          const ValueKey('setup-template-import-btn'),
+        );
+        await tester.ensureVisible(importBtn);
+        await tester.tap(importBtn);
+        await tester.pumpAndSettle();
+
+        expect(repo.state.tables.length, 1);
+        expect(repo.state.packages.length, 2);
+        expect(repo.state.addons.length, 3);
+        expect(repo.state.packages.every((p) => !p.isSample), isTrue);
+        expect(
+          repo.state.addons.every((a) => !a.isSample && a.cost == 0),
+          isTrue,
+        );
+        expect(
+          find.byKey(const ValueKey('setup-clear-sample-btn')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('setup-template-import-result')),
+          findsOneWidget,
+        );
+        expect(find.textContaining('นำเข้าเพิ่ม 5 รายการ'), findsWidgets);
+
+        // Tap import again -> all 5 items skipped, no duplicates added
+        await tester.ensureVisible(importBtn);
+        await tester.tap(importBtn);
+        await tester.pumpAndSettle();
+
+        expect(repo.state.packages.length, 2);
+        expect(repo.state.addons.length, 3);
+        expect(
+          find.textContaining('มีรายการในชุด Template นี้อยู่ครบแล้ว'),
+          findsWidgets,
+        );
+      },
+    );
+
+    testWidgets(
+      'buffet_qr with 0 tables defaults tables checkbox to true and allows '
+      'unchecking tables while importing QR menu',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final repo = _buildRepo(fixedNow: fixedNow)
+          ..update((s) {
+            s.shop = s.shop.copyWith(businessType: BusinessType.buffetQr);
+            s.packages.clear();
+            s.addons.clear();
+            s.tables.clear();
+            s.qrMenuItems.clear();
+          });
+
+        await tester.pumpWidget(_wrapApp(SetupPage(repo: repo)));
+        await tester.pumpAndSettle();
+
+        final tablesCbFinder = find.byKey(
+          const ValueKey('setup-template-include-tables'),
+        );
+        expect(tester.widget<Checkbox>(tablesCbFinder).value, isTrue);
+
+        await tester.ensureVisible(tablesCbFinder);
+        await tester.tap(tablesCbFinder);
+        await tester.pumpAndSettle();
+        expect(tester.widget<Checkbox>(tablesCbFinder).value, isFalse);
+
+        final importBtn = find.byKey(
+          const ValueKey('setup-template-import-btn'),
+        );
+        await tester.ensureVisible(importBtn);
+        await tester.tap(importBtn);
+        await tester.pumpAndSettle();
+
+        expect(repo.state.tables, isEmpty);
+        expect(repo.state.packages.length, 2);
+        expect(repo.state.addons.length, 3);
+        expect(repo.state.qrMenuItems.length, 12);
+        expect(repo.state.qrMenuItems.every((q) => !q.isSample), isTrue);
+      },
+    );
   });
 }

@@ -337,8 +337,13 @@ mixin SupabasePosSetupCommands on SupabasePosBase implements PosRepository {
 
   @override
   Future<Map<String, int>> seedBusinessTemplate(
-    BusinessType businessType,
-  ) async {
+    BusinessType businessType, {
+    bool asSample = false,
+    bool includeTables = true,
+    bool includePackages = true,
+    bool includeAddons = true,
+    bool includeQrMenu = true,
+  }) async {
     if (!hasOwnerSession) {
       throw const PosCommandException(
         'กรุณาเข้าสู่ระบบบัญชีเจ้าของร้านก่อนแก้ไขข้อมูลร้าน',
@@ -350,6 +355,11 @@ mixin SupabasePosSetupCommands on SupabasePosBase implements PosRepository {
         params: <String, dynamic>{
           'p_shop_id': shopId,
           'p_business_type': businessType.code,
+          'p_as_sample': asSample,
+          'p_include_tables': includeTables,
+          'p_include_packages': includePackages,
+          'p_include_addons': includeAddons,
+          'p_include_qr_menu': includeQrMenu,
         },
       );
       await reload();
