@@ -7,6 +7,40 @@ import 'package:app/domain/models.dart';
 int _percentOf(int satang, double percent) =>
     (satang * (percent * 100).round() + 5000) ~/ 10000;
 
+/// Service charge, VAT, rounding, and final total in satang derived from a
+/// net subtotal after discounts.
+({int service, int vat, int rounding, int total}) calcBillAmounts(
+  ShopConfig shop,
+  int netSubtotal, {
+  String? roundingOverride,
+}) {
+  final service = _percentOf(netSubtotal, shop.servicePct);
+  final base = netSubtotal + service;
+  final vatRate = shop.vatRate > 0 ? shop.vatRate : 0.0;
+  var vat = 0;
+  var total = base;
+  var rounding = 0;
+  if (shop.vatMode == 'excluded' && vatRate > 0) {
+    vat = _percentOf(base, vatRate);
+    total = base + vat;
+  }
+  final effectiveRounding = roundingOverride ?? shop.rounding;
+  final roundsDown = effectiveRounding == 'down' && total % 100 != 0;
+  if (roundsDown) {
+    rounding = -(total % 100);
+    total += rounding;
+  }
+  // Rounding is a discount: VAT is taken from the rounded total.
+  if ((shop.vatMode == 'included' ||
+          (roundsDown && shop.vatMode == 'excluded')) &&
+      vatRate > 0) {
+    final basisPoints = (vatRate * 100).round();
+    final divisor = 10000 + basisPoints;
+    vat = (2 * total * basisPoints + divisor) ~/ (2 * divisor);
+  }
+  return (service: service, vat: vat, rounding: rounding, total: total);
+}
+
 /// Calculates order lines, subtotal, service charge, VAT, rounding, and total
 /// in satang (`calcOrder` in `prototype/index.html`).
 CalculatedOrder calcOrder(
@@ -70,37 +104,18 @@ CalculatedOrder calcOrder(
     }
   }
   final subtotal = lines.fold<int>(0, (sum, l) => sum + l.qty * l.price);
-  final service = _percentOf(subtotal, shop.servicePct);
-  final base = subtotal + service;
-  final vatRate = shop.vatRate > 0 ? shop.vatRate : 0.0;
-  var vat = 0;
-  var total = base;
-  var rounding = 0;
-  if (shop.vatMode == 'excluded' && vatRate > 0) {
-    vat = _percentOf(base, vatRate);
-    total = base + vat;
-  }
-  final effectiveRounding = roundingOverride ?? shop.rounding;
-  final roundsDown = effectiveRounding == 'down' && total % 100 != 0;
-  if (roundsDown) {
-    rounding = -(total % 100);
-    total += rounding;
-  }
-  // Rounding is a discount: VAT is taken from the rounded total.
-  if ((shop.vatMode == 'included' ||
-          (roundsDown && shop.vatMode == 'excluded')) &&
-      vatRate > 0) {
-    final basisPoints = (vatRate * 100).round();
-    final divisor = 10000 + basisPoints;
-    vat = (2 * total * basisPoints + divisor) ~/ (2 * divisor);
-  }
+  final amounts = calcBillAmounts(
+    shop,
+    subtotal,
+    roundingOverride: roundingOverride,
+  );
   return CalculatedOrder(
     lines: lines,
     subtotal: subtotal,
-    service: service,
-    vat: vat,
-    rounding: rounding,
-    total: total,
+    service: amounts.service,
+    vat: amounts.vat,
+    rounding: amounts.rounding,
+    total: amounts.total,
     heads: HeadsCount(a: a, c: c, f: f),
   );
 }

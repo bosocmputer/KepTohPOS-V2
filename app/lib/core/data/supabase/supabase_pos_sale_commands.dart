@@ -178,6 +178,79 @@ mixin SupabasePosSaleCommands on SupabasePosBase, SupabasePosOffline
   }
 
   @override
+  Future<BillRecord> sellCounterBill({
+    required String billId,
+    required List<CounterCartItem> items,
+    required String methodId,
+    required int received,
+    int discount = 0,
+    String? bankAccountId,
+    String? roundingOverride,
+    DateTime? at,
+  }) async {
+    final activeItems = items.where((i) => i.qty > 0).toList();
+    if (activeItems.isEmpty) {
+      throw const PosCommandException('กรุณาเลือกสินค้าอย่างน้อย 1 รายการ');
+    }
+    final rawSubtotal = activeItems.fold<int>(0, (s, i) => s + i.lineTotal);
+    if (discount < 0 || discount > rawSubtotal) {
+      throw const PosCommandException(
+        'ส่วนลดต้องอยู่ระหว่าง 0 ถึงยอดรวมสินค้า',
+      );
+    }
+    final calc = calculateCounterOrder(
+      shop: posState.shop,
+      items: activeItems,
+      discount: discount,
+      roundingOverride: roundingOverride,
+    );
+    final prefix = receiptPrefix;
+    final seq = prefix == null ? null : receiptSeq + 1;
+    final result = await runCommand(
+      'sell_counter_bill',
+      billId,
+      <String, dynamic>{
+        'p_bill_id': billId,
+        'p_items': activeItems.map((i) => i.toRpcJson()).toList(),
+        'p_method_id': methodId,
+        'p_received': received,
+        'p_discount': discount,
+        'p_expected_total': calc.total,
+        'p_at': _at(at),
+        'p_bank_account_id': bankAccountId,
+        'p_seq': seq,
+        'p_rounding': ?roundingOverride,
+      },
+      (s) {
+        if (prefix == null) throw const PosOfflineException();
+        final created = sellCounterInState(
+          s,
+          billId: billId,
+          items: activeItems,
+          methodId: methodId,
+          received: received,
+          discount: discount,
+          bankAccountId: bankAccountId,
+          roundingOverride: roundingOverride,
+          at: at,
+          staff: currentStaff,
+        );
+        final i = s.sales.indexWhere((b) => b.id == billId);
+        s.sales[i] = created.copyWith(
+          no: '$prefix-${seq.toString().padLeft(6, '0')}',
+          rdMachineCode: rdMachineCode,
+          isTaxInvoice:
+              s.shop.vatRegistered &&
+              s.shop.vatMode != 'none' &&
+              rdMachineCode != null,
+        );
+      },
+    );
+    if (seq != null) receiptSeq = seq;
+    return result.sales.firstWhere((b) => b.id == billId);
+  }
+
+  @override
   Future<bool> voidSale({
     required String billId,
     required StaffMember staff,

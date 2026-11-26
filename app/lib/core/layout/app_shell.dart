@@ -2,7 +2,9 @@ import 'package:app/core/layout/nav_drawer.dart';
 import 'package:app/core/layout/shell_bars.dart';
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/widgets/widgets.dart';
+import 'package:app/domain/business_type.dart';
 import 'package:app/domain/roles.dart';
+import 'package:app/domain/shop_mode_profile.dart';
 import 'package:flutter/material.dart';
 
 export 'package:app/core/layout/nav_drawer.dart';
@@ -24,6 +26,7 @@ class AppShell extends StatefulWidget {
     this.staffName = 'พี่ต้อม (เจ้าของร้าน)',
     this.staffRole = 'owner',
     this.seesCosts = true,
+    this.modeProfile,
     this.shiftOpenTimeText = '09:00',
     this.shiftStaffName = 'พี่ต้อม (เจ้าของร้าน)',
     this.initialDrawerOpen = false,
@@ -47,6 +50,9 @@ class AppShell extends StatefulWidget {
 
   /// False for a manager the owner has not allowed to see costs.
   final bool seesCosts;
+
+  /// Active shop mode profile; defaults to classic buffet when omitted.
+  final ShopModeProfile? modeProfile;
   final String? shiftOpenTimeText;
   final String? shiftStaffName;
   final bool initialDrawerOpen;
@@ -79,9 +85,13 @@ class _AppShellState extends State<AppShell> {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
+    final effectiveMode =
+        widget.modeProfile ??
+        ShopModeProfile.forType(BusinessType.buffetClassic);
     final allowedViews = allowedViewsFor(
       widget.staffRole,
       seesCosts: widget.seesCosts,
+      modeProfile: effectiveMode,
     );
     final hasAccess =
         widget.activeViewId == 'dev/components' ||
@@ -89,6 +99,7 @@ class _AppShellState extends State<AppShell> {
           widget.staffRole,
           widget.activeViewId,
           seesCosts: widget.seesCosts,
+          modeProfile: effectiveMode,
         );
 
     return LayoutBuilder(
@@ -121,6 +132,10 @@ class _AppShellState extends State<AppShell> {
           onOpenDrawer: () => setState(() => _drawerOpen = true),
         );
 
+        final defaultViewId = effectiveMode.defaultRoute.startsWith('/')
+            ? effectiveMode.defaultRoute.substring(1)
+            : effectiveMode.defaultRoute;
+
         return Scaffold(
           backgroundColor: tokens.bg,
           body: Stack(
@@ -129,6 +144,39 @@ class _AppShellState extends State<AppShell> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (!delegateHeader) buildHeader(),
+                  if (effectiveMode.useQrSelfOrder && hasAccess)
+                    Container(
+                      key: const ValueKey('qr-phase-b-banner'),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: pagePad,
+                        vertical: AppDimensions.space2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.primarySoft,
+                        border: Border(bottom: BorderSide(color: tokens.line)),
+                      ),
+                      child: Row(
+                        children: [
+                          AppIcon(
+                            'qr',
+                            size: AppDimensions.iconSm,
+                            color: tokens.primary,
+                          ),
+                          const SizedBox(width: AppDimensions.space2),
+                          Expanded(
+                            child: Text(
+                              'โหมดสแกน QR สั่งอาหารพร้อมเปิดในอัปเดตถัดไป '
+                              '(Phase B)',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: tokens.ink,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   Expanded(
                     child: hasAccess
                         ? (delegateHeader
@@ -160,10 +208,12 @@ class _AppShellState extends State<AppShell> {
                                       '${kRoles[widget.staffRole] ?? ""}'
                                       ' เข้าหน้านี้ไม่ได้',
                                   action: Btn(
-                                    label: 'กลับหน้าโต๊ะ',
+                                    label: effectiveMode.useTables
+                                        ? 'กลับหน้าโต๊ะ'
+                                        : 'กลับหน้าขายหน้าร้าน',
                                     kind: BtnKind.primary,
                                     onPressed: () =>
-                                        _handleSelectView('tables'),
+                                        _handleSelectView(defaultViewId),
                                   ),
                                 ),
                               ),
@@ -174,6 +224,7 @@ class _AppShellState extends State<AppShell> {
                     MobileBottomNavBar(
                       allowedViews: allowedViews,
                       activeViewId: widget.activeViewId.split('/').first,
+                      modeProfile: effectiveMode,
                       onSelectView: _handleSelectView,
                       onOpenMore: () => setState(() => _drawerOpen = true),
                     ),
@@ -187,6 +238,7 @@ class _AppShellState extends State<AppShell> {
                     staffName: widget.staffName,
                     staffRole: widget.staffRole,
                     seesCosts: widget.seesCosts,
+                    modeProfile: effectiveMode,
                     shiftOpenTimeText: widget.shiftOpenTimeText,
                     shiftStaffName: widget.shiftStaffName,
                     onSelectView: _handleSelectView,

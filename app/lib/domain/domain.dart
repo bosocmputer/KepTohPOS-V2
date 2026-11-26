@@ -4,6 +4,7 @@ import 'package:app/domain/roles.dart';
 import 'package:app/domain/settle.dart';
 import 'package:app/domain/setup_ops.dart';
 
+export 'package:app/domain/counter_ops.dart';
 export 'package:app/domain/dashboard_reports_ops.dart';
 export 'package:app/domain/demo_sim_ops.dart';
 export 'package:app/domain/ledger.dart';

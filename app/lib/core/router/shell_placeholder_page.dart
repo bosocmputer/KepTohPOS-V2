@@ -109,6 +109,9 @@ class _ShellPlaceholderPageState extends State<ShellPlaceholderPage> {
     final setupCubit = m<SetupCubit>(w: viewId == 'setup');
     final existingSaleBloc = m<SaleBloc>(w: false);
     final repo = m<PosRepository>(w: false);
+    final modeProfile = repo != null
+        ? ShopModeProfile.fromShop(repo.state.shop)
+        : ShopModeProfile.forType(BusinessType.buffetClassic);
     final activeShift = shiftBloc?.state.activeShift;
     final me =
         authCubit?.state.currentStaff ??
@@ -192,6 +195,7 @@ class _ShellPlaceholderPageState extends State<ShellPlaceholderPage> {
         existingDash: dashCubit,
         existingRep: repCubit,
         existingSetup: setupCubit,
+        modeProfile: modeProfile,
       );
     }
 
@@ -203,6 +207,7 @@ class _ShellPlaceholderPageState extends State<ShellPlaceholderPage> {
           staffName: me.name,
           staffRole: me.role,
           seesCosts: me.seesCosts,
+          modeProfile: modeProfile,
           shiftOpenTimeText: shiftTimeText,
           shiftStaffName: shiftStaffName,
           initialDrawerOpen: widget.initialDrawerOpen,

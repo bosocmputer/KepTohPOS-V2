@@ -30,76 +30,111 @@ export 'package:app/features/setup/presentation/pages/setup_page.dart'
 export 'package:app/features/shift/presentation/pages/shift_page.dart'
     show OpenShiftModal;
 
-class _StreamRefreshListenable extends ChangeNotifier {
-  new(Stream<dynamic> stream) {
-    _sub = stream.listen((_) => notifyListeners());
+class _MultiStreamRefreshListenable extends ChangeNotifier {
+  new(List<Stream<dynamic>> streams) {
+    _subs = <StreamSubscription<dynamic>>[
+      for (final s in streams) s.listen((_) => notifyListeners()),
+    ];
   }
-  late final StreamSubscription<dynamic> _sub;
+  late final List<StreamSubscription<dynamic>> _subs;
   @override
   void dispose() {
-    unawaited(_sub.cancel());
+    for (final s in _subs) {
+      unawaited(s.cancel());
+    }
     super.dispose();
   }
 }
 
 /// Creates the application [GoRouter] with routes matching `VIEWS`.
 GoRouter createAppRouter({
-  String initialLocation = '/tables',
+  String? initialLocation,
   AuthCubit? authCubit,
+  PosRepository? repository,
   DateTime? now,
-}) => GoRouter(
-  initialLocation: initialLocation,
-  refreshListenable: authCubit != null
-      ? _StreamRefreshListenable(authCubit.stream)
-      : null,
-  redirect: (context, state) {
-    if (authCubit == null) return null;
-    final me = authCubit.state.currentStaff;
-    final loc = state.matchedLocation;
-    if (me == null) {
-      return (loc != '/login' && loc != '/dev/components') ? '/login' : null;
-    }
-    if (loc == '/login') return '/tables';
-    final viewId = loc.startsWith('/') ? loc.substring(1) : loc;
-    final rootViewId = viewId.split('/').first;
-    if (viewId.isNotEmpty &&
-        viewId != 'dev/components' &&
-        !canAccessViewIdFor(me.role, rootViewId, seesCosts: me.seesCosts)) {
-      return '/tables';
-    }
-    return null;
-  },
-  routes: <RouteBase>[
-    GoRoute(path: '/', redirect: (_, _) => '/tables'),
-    GoRoute(
-      path: '/login',
-      builder: (context, state) =>
-          LoginPage(onLoggedIn: () => context.go('/tables')),
-    ),
-    GoRoute(
-      path: '/tables/:tableId',
-      builder: (context, state) => ShellPlaceholderPage(
-        viewSpec: kAppViews.first,
-        saleTableId: state.pathParameters['tableId'],
-        now: now,
-      ),
-    ),
-    for (final view in kAppViews)
+}) {
+  ShopModeProfile modeProfile() => repository != null
+      ? ShopModeProfile.fromShop(repository.state.shop)
+      : ShopModeProfile.forType(BusinessType.buffetClassic);
+
+  final refreshStreams = <Stream<dynamic>>[
+    if (authCubit != null) authCubit.stream,
+    if (repository != null) repository.stream,
+  ];
+  final tablesSpec = kAppViews.firstWhere((v) => v.id == 'tables');
+
+  return GoRouter(
+    initialLocation: initialLocation ?? modeProfile().defaultRoute,
+    refreshListenable: refreshStreams.isNotEmpty
+        ? _MultiStreamRefreshListenable(refreshStreams)
+        : null,
+    redirect: (context, state) {
+      final profile = modeProfile();
+      final loc = state.matchedLocation;
+      if (authCubit == null) {
+        if (loc == '/') return profile.defaultRoute;
+        final viewId = loc.startsWith('/') ? loc.substring(1) : loc;
+        final rootViewId = viewId.split('/').first;
+        if (repository != null &&
+            viewId.isNotEmpty &&
+            viewId != 'dev/components' &&
+            viewId != 'login' &&
+            !profile.isViewEnabled(rootViewId)) {
+          return profile.defaultRoute;
+        }
+        return null;
+      }
+      final me = authCubit.state.currentStaff;
+      if (me == null) {
+        return (loc != '/login' && loc != '/dev/components') ? '/login' : null;
+      }
+      if (loc == '/login' || loc == '/') return profile.defaultRoute;
+      final viewId = loc.startsWith('/') ? loc.substring(1) : loc;
+      final rootViewId = viewId.split('/').first;
+      if (viewId.isNotEmpty &&
+          viewId != 'dev/components' &&
+          !canAccessViewIdFor(
+            me.role,
+            rootViewId,
+            seesCosts: me.seesCosts,
+            modeProfile: profile,
+          )) {
+        return profile.defaultRoute;
+      }
+      return null;
+    },
+    routes: <RouteBase>[
+      GoRoute(path: '/', redirect: (_, _) => modeProfile().defaultRoute),
       GoRoute(
-        path: '/${view.id}',
+        path: '/login',
+        builder: (context, state) =>
+            LoginPage(onLoggedIn: () => context.go(modeProfile().defaultRoute)),
+      ),
+      GoRoute(
+        path: '/tables/:tableId',
         builder: (context, state) => ShellPlaceholderPage(
-          viewSpec: view,
-          billsDate: state.uri.queryParameters['date'],
+          viewSpec: tablesSpec,
+          saleTableId: state.pathParameters['tableId'],
           now: now,
         ),
       ),
-    if (kDebugMode)
-      GoRoute(
-        path: '/dev/components',
-        builder: (context, state) => const DevComponentsPage(),
-      ),
-  ],
-);
+      for (final view in kAppViews)
+        GoRoute(
+          path: '/${view.id}',
+          builder: (context, state) => ShellPlaceholderPage(
+            viewSpec: view,
+            billsDate: state.uri.queryParameters['date'],
+            now: now,
+          ),
+        ),
+      if (kDebugMode)
+        GoRoute(
+          path: '/dev/components',
+          builder: (context, state) => const DevComponentsPage(),
+        ),
+    ],
+  );
+}
 
 /// Wraps [builder] with route-level Cubit/Bloc providers when not already
 /// provided above [ShellPlaceholderPage].
@@ -180,7 +215,8 @@ List<Widget> buildViewHeaderActions(
     buildReportsMonthDropdown(repCubit),
 ];
 
-/// Builds `/stock`, `/shift`, `/dashboard`, `/reports`, or `/setup` body.
+/// Builds `/pos`, `/stock`, `/shift`, `/dashboard`, `/reports`, or `/setup`
+/// body.
 Widget buildAnalyticsOrPlaceholderBody(
   BuildContext context, {
   required AppViewSpec viewSpec,
@@ -192,13 +228,20 @@ Widget buildAnalyticsOrPlaceholderBody(
   required DashboardCubit? existingDash,
   required ReportsCubit? existingRep,
   SetupCubit? existingSetup,
+  ShopModeProfile? modeProfile,
 }) {
+  if (viewSpec.id == 'pos') {
+    return QuickPosPlaceholderBody(tokens: tokens);
+  }
   if (viewSpec.id == 'stock' && stockCubit != null) return StockPage(staff: me);
   if (viewSpec.id == 'shift' && shiftBloc != null) {
+    final defaultRoute =
+        (modeProfile ?? ShopModeProfile.forType(BusinessType.buffetClassic))
+            .defaultRoute;
     return ShiftPage(
       staffId: me.id,
       staffName: me.name,
-      onGoTables: () => context.go('/tables'),
+      onGoTables: () => context.go(defaultRoute),
     );
   }
   if (viewSpec.id == 'dashboard' && existingDash != null) {
@@ -220,6 +263,31 @@ Widget buildAnalyticsOrPlaceholderBody(
     return SetupPage(staffRole: me.role, currentStaffId: me.id);
   }
   return buildSetupOrPlaceholderBody(viewSpec: viewSpec, tokens: tokens);
+}
+
+/// Clean placeholder body for `/pos` until Step 3 wires the full Quick Counter
+/// POS interface.
+class QuickPosPlaceholderBody extends StatelessWidget {
+  const new({required this.tokens, super.key});
+
+  final AppTokens tokens;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    key: const ValueKey('quick-pos-placeholder'),
+    padding: const EdgeInsets.all(AppDimensions.space6),
+    child: Container(
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        borderRadius: BorderRadius.circular(AppDimensions.r),
+        border: Border.all(color: tokens.line),
+      ),
+      child: const Empty(
+        title: 'ขายหน้าร้าน',
+        text: 'หน้าขายหน้าร้านแบบเร็วพร้อมใช้งานในขั้นถัดไป',
+      ),
+    ),
+  );
 }
 
 /// Builds the fallback placeholder body (including [SetupThemeSection] for

@@ -3,6 +3,7 @@ import 'package:app/core/sync/sync_widgets.dart';
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/widgets/widgets.dart';
 import 'package:app/domain/roles.dart';
+import 'package:app/domain/shop_mode_profile.dart';
 import 'package:flutter/material.dart';
 
 /// Unified top header bar for `AppShell` (`64px` at height `<= 820`, `72px` at
@@ -217,11 +218,13 @@ class MobileBottomNavBar extends StatelessWidget {
     required this.onSelectView,
     required this.onOpenMore,
     super.key,
+    this.modeProfile,
   });
   final List<AppViewSpec> allowedViews;
   final String activeViewId;
   final ValueChanged<String> onSelectView;
   final VoidCallback onOpenMore;
+  final ShopModeProfile? modeProfile;
 
   Widget _item(BuildContext context, AppViewSpec? v, bool moreSel) {
     final t = context.tokens;
@@ -268,10 +271,13 @@ class MobileBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final keep = allowedViews.length > 5 ? 4 : allowedViews.length;
+    final visible = modeProfile == null
+        ? allowedViews
+        : allowedViews.where((v) => modeProfile!.isViewEnabled(v.id)).toList();
+    final keep = visible.length > 5 ? 4 : visible.length;
     final moreSel =
-        allowedViews.length > keep &&
-        allowedViews.skip(keep).any((v) => v.id == activeViewId);
+        visible.length > keep &&
+        visible.skip(keep).any((v) => v.id == activeViewId);
     return Container(
       key: const ValueKey('shell-bottom-nav'),
       padding: const EdgeInsets.all(AppDimensions.space1),
@@ -283,8 +289,8 @@ class MobileBottomNavBar extends StatelessWidget {
         top: false,
         child: Row(
           children: [
-            for (final v in allowedViews.take(keep)) _item(context, v, false),
-            if (allowedViews.length > keep) _item(context, null, moreSel),
+            for (final v in visible.take(keep)) _item(context, v, false),
+            if (visible.length > keep) _item(context, null, moreSel),
           ],
         ),
       ),

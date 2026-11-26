@@ -30,7 +30,7 @@ class KepTohApp extends StatefulWidget {
     this.tablesCubit,
     this.billsCubit,
     this.now,
-    this.initialLocation = '/tables',
+    this.initialLocation,
     this.busy,
     this.sync,
   });
@@ -42,7 +42,7 @@ class KepTohApp extends StatefulWidget {
   final TablesCubit? tablesCubit;
   final BillsCubit? billsCubit;
   final DateTime? now;
-  final String initialLocation;
+  final String? initialLocation;
 
   /// `true` while the server is handling a request; `null` in mock mode.
   final ValueListenable<bool>? busy;
@@ -91,6 +91,7 @@ class _KepTohAppState extends State<KepTohApp> {
   late final GoRouter _router = createAppRouter(
     initialLocation: widget.initialLocation,
     authCubit: _authCubit,
+    repository: _repo,
     now: widget.now,
   );
 

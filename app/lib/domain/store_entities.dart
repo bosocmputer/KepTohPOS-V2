@@ -5,6 +5,7 @@ class DiningTable {
     required this.name,
     required this.seats,
     required this.zone,
+    this.isSample = false,
   });
 
   factory fromJson(Map<String, dynamic> json) => DiningTable(
@@ -12,26 +13,35 @@ class DiningTable {
     name: json['name'] as String,
     seats: (json['seats'] as num).toInt(),
     zone: (json['zone'] as String?) ?? '',
+    isSample: ((json['isSample'] ?? json['is_sample']) as bool?) ?? false,
   );
 
   final String id;
   final String name;
   final int seats;
   final String zone;
+  final bool isSample;
 
-  DiningTable copyWith({String? id, String? name, int? seats, String? zone}) =>
-      DiningTable(
-        id: id ?? this.id,
-        name: name ?? this.name,
-        seats: seats ?? this.seats,
-        zone: zone ?? this.zone,
-      );
+  DiningTable copyWith({
+    String? id,
+    String? name,
+    int? seats,
+    String? zone,
+    bool? isSample,
+  }) => DiningTable(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    seats: seats ?? this.seats,
+    zone: zone ?? this.zone,
+    isSample: isSample ?? this.isSample,
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'id': id,
     'name': name,
     'seats': seats,
     'zone': zone,
+    if (isSample) 'isSample': true,
   };
 }
 

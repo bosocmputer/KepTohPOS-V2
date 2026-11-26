@@ -3,6 +3,7 @@ import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/widgets/widgets.dart';
 import 'package:app/domain/roles.dart';
+import 'package:app/domain/shop_mode_profile.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -24,6 +25,7 @@ class NavPanel extends StatelessWidget {
     this.onShiftAction,
     this.onLogout,
     this.seesCosts = true,
+    this.modeProfile,
   });
 
   final String activeViewId;
@@ -39,6 +41,9 @@ class NavPanel extends StatelessWidget {
   /// False hides the cost views (see `allowedViewsFor`).
   final bool seesCosts;
 
+  /// Active shop mode profile; defaults to classic buffet when omitted.
+  final ShopModeProfile? modeProfile;
+
   ThemeCubit? _maybeThemeCubit(BuildContext context) {
     try {
       return context.watch<ThemeCubit>();
@@ -52,7 +57,11 @@ class NavPanel extends StatelessWidget {
     final t = context.tokens;
     final tt = Theme.of(context).textTheme;
     final baseId = activeViewId.split('/').first;
-    final views = allowedViewsFor(staffRole, seesCosts: seesCosts);
+    final views = allowedViewsFor(
+      staffRole,
+      seesCosts: seesCosts,
+      modeProfile: modeProfile,
+    );
     final isOpen = shiftOpenTimeText != null;
     final themeCubit = _maybeThemeCubit(context);
     final compactH = MediaQuery.sizeOf(context).height < 840;

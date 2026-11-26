@@ -35,6 +35,9 @@ ShopConfig shopFromRow(Row r, String taxId, List<BankAccountItem> accounts) =>
       themeMode: _s(r['theme_mode']),
       themePalette: _s(r['theme_palette']),
       bankAccounts: accounts,
+      businessType: BusinessType.fromCode(r['business_type'] as String?),
+      generalPosUseTables: (r['general_pos_use_tables'] as bool?) ?? false,
+      setupGuideDismissed: (r['setup_guide_dismissed'] as bool?) ?? false,
     );
 
 /// Maps a `bank_accounts` row.
@@ -56,6 +59,7 @@ PackageItem packageFromRow(Row r) => PackageItem(
   freeRule: _s(r['free_rule']),
   timeLimit: _i(r['time_limit_min']),
   active: r['active'] as bool,
+  isSample: (r['is_sample'] as bool?) ?? false,
 );
 
 /// Maps an `addons` row; [cost] comes from manager-only data.
@@ -67,6 +71,13 @@ AddonItem addonFromRow(Row r, int cost) => AddonItem(
   cost: cost,
   stock: _i(r['stock']),
   active: r['active'] as bool,
+  isSample: (r['is_sample'] as bool?) ?? false,
+  modifierGroups: r['modifier_groups'] is List<dynamic>
+      ? (r['modifier_groups'] as List<dynamic>)
+            .cast<Row>()
+            .map(ModifierGroup.fromJson)
+            .toList()
+      : const <ModifierGroup>[],
 );
 
 /// Maps a `suppliers` row.
@@ -97,6 +108,7 @@ DiningTable tableFromRow(Row r) => DiningTable(
   name: _s(r['name']),
   seats: _i(r['seats']),
   zone: _s(r['zone']),
+  isSample: (r['is_sample'] as bool?) ?? false,
 );
 
 /// Maps a `staff` row. The PIN stays on the server, so [StaffMember.pin] is
@@ -176,6 +188,8 @@ BillRecord billFromRow(Row r, List<OrderLineItem> lines) => BillRecord(
   voidReason: r['void_reason'] as String?,
   voidBy: r['void_by'] as String?,
   voidAt: r['void_at'] as String?,
+  queueNo: (r['queue_no'] as num?)?.toInt(),
+  discount: _i(r['discount']),
 );
 
 /// Maps a `bill_lines` row; [cost] comes from manager-only data.
@@ -186,6 +200,12 @@ OrderLineItem lineFromRow(Row r, int? cost) => OrderLineItem(
   qty: _i(r['qty']),
   price: _i(r['price']),
   cost: cost,
+  modifiers: r['modifiers'] is List<dynamic>
+      ? (r['modifiers'] as List<dynamic>)
+            .cast<Row>()
+            .map(SelectedModifier.fromJson)
+            .toList()
+      : const <SelectedModifier>[],
 );
 
 /// Maps a `shifts` row.

@@ -74,6 +74,35 @@ mixin MockPosCommands implements PosRepository {
   );
 
   @override
+  Future<BillRecord> sellCounterBill({
+    required String billId,
+    required List<CounterCartItem> items,
+    required String methodId,
+    required int received,
+    int discount = 0,
+    String? bankAccountId,
+    String? roundingOverride,
+    DateTime? at,
+  }) async {
+    late BillRecord created;
+    update(
+      (s) => created = sellCounterInState(
+        s,
+        billId: billId,
+        items: items,
+        methodId: methodId,
+        received: received,
+        discount: discount,
+        bankAccountId: bankAccountId,
+        roundingOverride: roundingOverride,
+        at: at,
+        staff: currentStaff,
+      ),
+    );
+    return created;
+  }
+
+  @override
   Future<bool> voidSale({
     required String billId,
     required StaffMember staff,

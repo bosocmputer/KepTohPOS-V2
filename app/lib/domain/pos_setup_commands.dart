@@ -1,3 +1,4 @@
+import 'package:app/domain/business_type.dart';
 import 'package:app/domain/entities.dart';
 import 'package:app/domain/setup_ops.dart';
 
@@ -58,4 +59,19 @@ abstract interface class PosSetupCommands {
 
   /// Advances the simulated calendar by one day.
   Future<SetupCrudResult> advanceSimulationDay();
+
+  /// Updates the shop's business mode; blocked when a shift or table is open.
+  Future<void> updateShopBusinessType({
+    required BusinessType businessType,
+    bool generalPosUseTables = false,
+  });
+
+  /// Seeds sample catalog data (`isSample = true`) for [businessType].
+  Future<Map<String, int>> seedBusinessTemplate(BusinessType businessType);
+
+  /// Removes sample catalog data (`isSample = true`) without touching sales.
+  Future<Map<String, int>> clearSampleData();
+
+  /// Permanently dismisses the onboarding setup guide for this shop.
+  Future<void> dismissSetupGuide();
 }

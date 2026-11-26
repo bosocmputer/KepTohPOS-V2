@@ -1,0 +1,390 @@
+import 'dart:math' as math;
+
+import 'package:app/domain/models.dart';
+import 'package:app/domain/pos_command_exception.dart';
+import 'package:app/domain/roles.dart';
+import 'package:app/domain/settle.dart';
+
+/// Executes a quick counter POS sale directly on [s], enforcing shift, stock,
+/// modifier, discount, payment, and daily queue number rules.
+BillRecord sellCounterInState(
+  PosState s, {
+  required String billId,
+  required List<CounterCartItem> items,
+  required String methodId,
+  required int received,
+  int discount = 0,
+  String? bankAccountId,
+  String? roundingOverride,
+  DateTime? at,
+  StaffMember? staff,
+}) {
+  final activeShift = openShiftOf(s);
+  if (activeShift == null) {
+    throw const PosCommandException('กรุณาเปิดกะก่อนทำรายการขาย');
+  }
+  final activeItems = items.where((i) => i.qty > 0).toList();
+  if (activeItems.isEmpty) {
+    throw const PosCommandException('กรุณาเลือกสินค้าอย่างน้อย 1 รายการ');
+  }
+  final method = s.payments.where((p) => p.id == methodId).firstOrNull;
+  if (method == null) {
+    throw const PosCommandException('ไม่พบช่องทางชำระเงินที่เลือก');
+  }
+
+  for (final item in activeItems) {
+    final addon = s.addons.where((a) => a.id == item.addonId).firstOrNull;
+    if (addon != null) {
+      final missing = validateModifierSelection(addon, item.modifiers);
+      if (missing.isNotEmpty) {
+        throw PosCommandException(
+          'กรุณาเลือกตัวเลือกที่จำเป็นสำหรับ ${addon.name}: '
+          '${missing.join(', ')}',
+        );
+      }
+    }
+  }
+
+  final rawSubtotal = activeItems.fold<int>(0, (sum, i) => sum + i.lineTotal);
+  if (discount < 0 || discount > rawSubtotal) {
+    throw const PosCommandException('ส่วนลดต้องอยู่ระหว่าง 0 ถึงยอดรวมสินค้า');
+  }
+
+  final calc = calculateCounterOrder(
+    shop: s.shop,
+    items: activeItems,
+    discount: discount,
+    roundingOverride: roundingOverride,
+  );
+  if (received < calc.total) {
+    throw const PosCommandException('ยอดรับเงินน้อยกว่ายอดที่ต้องชำระ');
+  }
+
+  final current = at ?? DateTime.now();
+  final atIso = current.toUtc().toIso8601String();
+  final date = businessDayKey(current.toLocal(), s.shop.dayCutoffMinutes);
+  final nextSeq = (s.seq[date] ?? 0) + 1;
+  s.seq[date] = nextSeq;
+
+  final profile = ShopModeProfile.fromShop(s.shop);
+  int? queueNo;
+  if (profile.useQueueNumber) {
+    var maxQueue = 0;
+    for (final b in s.sales) {
+      if (b.date == date && b.queueNo != null) {
+        maxQueue = math.max(maxQueue, b.queueNo!);
+      }
+    }
+    queueNo = maxQueue + 1;
+  }
+
+  final deduct = <String, int>{};
+  for (final item in activeItems) {
+    deduct[item.addonId] = (deduct[item.addonId] ?? 0) + item.qty;
+  }
+  takeStock(s, deduct);
+
+  final staffObj =
+      staff ?? s.staff.where((x) => x.id == s.currentStaffId).firstOrNull;
+  final isCash = method.type == 'cash';
+  final acct = method.type == 'transfer'
+      ? (s.shop.bankAccounts.where((b) => b.id == bankAccountId).firstOrNull ??
+            s.shop.activeBankAccounts.firstOrNull)
+      : null;
+  final shortDate = date.substring(2).replaceAll('-', '');
+
+  final bill = BillRecord(
+    id: billId,
+    no: '$shortDate-${padInt(nextSeq, 3)}',
+    date: date,
+    at: atIso,
+    tableId: '-',
+    tableName: 'ขายหน้าร้าน',
+    staffId: staffObj?.id ?? s.currentStaffId,
+    staffName: staffObj?.name ?? '-',
+    shiftId: activeShift.id,
+    packageId: '',
+    lines: calc.lines,
+    subtotal: calc.subtotal,
+    discount: calc.discount,
+    service: calc.service,
+    vat: calc.vat,
+    rounding: calc.rounding,
+    total: calc.total,
+    heads: HeadsCount(),
+    methodId: method.id,
+    methodName: method.name,
+    methodType: method.type,
+    received: isCash ? received : calc.total,
+    change: isCash ? received - calc.total : 0,
+    vatMode: s.shop.vatMode,
+    vatRate: s.shop.vatRate,
+    bankAccountId: acct?.id,
+    bankAccountInfo: acct?.shortLabel,
+    queueNo: queueNo,
+  );
+  s.sales.add(bill);
+  return bill;
+}
+
+/// Switches the shop's business mode after verifying no shift or table is open.
+void updateShopBusinessTypeInState(
+  PosState s, {
+  required BusinessType businessType,
+  bool generalPosUseTables = false,
+}) {
+  if (openShiftOf(s) != null) {
+    throw const PosCommandException('กรุณาปิดกะก่อนเปลี่ยนรูปแบบร้าน');
+  }
+  if (s.openTables.isNotEmpty) {
+    throw const PosCommandException(
+      'ยังมีโต๊ะเปิดอยู่ กรุณาปิดโต๊ะทั้งหมดก่อนเปลี่ยนรูปแบบร้าน',
+    );
+  }
+  s.shop = s.shop.copyWith(
+    businessType: businessType,
+    generalPosUseTables:
+        businessType == BusinessType.generalPos && generalPosUseTables,
+  );
+}
+
+/// Seeds sample catalog items (`isSample = true`) matching [businessType].
+Map<String, int> seedBusinessTemplateInState(
+  PosState s,
+  BusinessType businessType,
+) {
+  var addedPackages = 0;
+  var addedAddons = 0;
+  var addedTables = 0;
+
+  void addPkg(PackageItem pkg) {
+    if (s.packages.any((p) => p.id == pkg.id)) return;
+    s.packages.add(pkg);
+    addedPackages++;
+  }
+
+  void addAddon(AddonItem addon) {
+    if (s.addons.any((a) => a.id == addon.id)) return;
+    s.addons.add(addon);
+    addedAddons++;
+  }
+
+  void addTable(DiningTable table) {
+    if (s.tables.any((t) => t.id == table.id)) return;
+    s.tables.add(table);
+    addedTables++;
+  }
+
+  const sweetnessGroup = ModifierGroup(
+    id: 'mg-sweet',
+    name: 'ระดับความหวาน',
+    required: true,
+    options: <ModifierOption>[
+      ModifierOption(id: 'sw-100', name: 'หวานปกติ 100%'),
+      ModifierOption(id: 'sw-50', name: 'หวานน้อย 50%'),
+      ModifierOption(id: 'sw-0', name: 'ไม่หวาน 0%'),
+    ],
+  );
+  const toppingGroup = ModifierGroup(
+    id: 'mg-top',
+    name: 'ท็อปปิ้ง',
+    multi: true,
+    options: <ModifierOption>[
+      ModifierOption(id: 'tp-pearl', name: 'ไข่มุก', priceDelta: 1000),
+      ModifierOption(id: 'tp-jelly', name: 'บุกบราวน์ชูการ์', priceDelta: 1500),
+    ],
+  );
+  const spiceGroup = ModifierGroup(
+    id: 'mg-spice',
+    name: 'ระดับความเผ็ด',
+    required: true,
+    options: <ModifierOption>[
+      ModifierOption(id: 'sp-normal', name: 'เผ็ดปกติ'),
+      ModifierOption(id: 'sp-less', name: 'เผ็ดน้อย'),
+      ModifierOption(id: 'sp-extra', name: 'เผ็ดมาก'),
+    ],
+  );
+  const eggGroup = ModifierGroup(
+    id: 'mg-egg',
+    name: 'เพิ่มไข่',
+    options: <ModifierOption>[
+      ModifierOption(id: 'eg-fried', name: 'ไข่ดาว', priceDelta: 1000),
+      ModifierOption(id: 'eg-omelet', name: 'ไข่เจียว', priceDelta: 1500),
+    ],
+  );
+
+  switch (businessType) {
+    case BusinessType.buffetClassic:
+    case BusinessType.buffetQr:
+      addPkg(
+        const PackageItem(
+          id: 'sample-pkg-std',
+          name: 'บุฟเฟต์มาตรฐาน (ตัวอย่าง)',
+          adultPrice: 29900,
+          childPrice: 15900,
+          timeLimit: 90,
+          isSample: true,
+        ),
+      );
+      addPkg(
+        const PackageItem(
+          id: 'sample-pkg-vip',
+          name: 'บุฟเฟต์พรีเมียมทะเล (ตัวอย่าง)',
+          adultPrice: 39900,
+          childPrice: 19900,
+          timeLimit: 120,
+          isSample: true,
+        ),
+      );
+      addAddon(
+        AddonItem(
+          id: 'sample-ad-refill',
+          name: 'น้ำรีฟิล (ตัวอย่าง)',
+          category: 'เครื่องดื่ม',
+          price: 3900,
+          cost: 1000,
+          stock: 100,
+          isSample: true,
+        ),
+      );
+      for (var i = 1; i <= 4; i++) {
+        addTable(
+          DiningTable(
+            id: 'sample-t$i',
+            name: 'ตัวอย่าง T$i',
+            seats: 4,
+            zone: 'ในร้าน',
+            isSample: true,
+          ),
+        );
+      }
+    case BusinessType.drinkStall:
+      addAddon(
+        AddonItem(
+          id: 'sample-dr-thai-tea',
+          name: 'ชาไทยเย็น (ตัวอย่าง)',
+          category: 'ชา',
+          price: 4500,
+          cost: 1500,
+          stock: 50,
+          isSample: true,
+          modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
+        ),
+      );
+      addAddon(
+        AddonItem(
+          id: 'sample-dr-latte',
+          name: 'ลาเต้เย็น (ตัวอย่าง)',
+          category: 'กาแฟ',
+          price: 5500,
+          cost: 1800,
+          stock: 50,
+          isSample: true,
+          modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
+        ),
+      );
+      addAddon(
+        AddonItem(
+          id: 'sample-dr-lemon-tea',
+          name: 'ชามะนาว (ตัวอย่าง)',
+          category: 'ชา',
+          price: 4000,
+          cost: 1200,
+          stock: 50,
+          isSample: true,
+          modifierGroups: const <ModifierGroup>[sweetnessGroup],
+        ),
+      );
+    case BusinessType.generalPos:
+      addAddon(
+        AddonItem(
+          id: 'sample-gp-kaprao',
+          name: 'ข้าวกะเพราหมูสับ (ตัวอย่าง)',
+          category: 'อาหารจานเดียว',
+          price: 6000,
+          cost: 2500,
+          stock: 40,
+          isSample: true,
+          modifierGroups: const <ModifierGroup>[spiceGroup, eggGroup],
+        ),
+      );
+      addAddon(
+        AddonItem(
+          id: 'sample-gp-fried-rice',
+          name: 'ข้าวผัดหมู (ตัวอย่าง)',
+          category: 'อาหารจานเดียว',
+          price: 6000,
+          cost: 2400,
+          stock: 40,
+          isSample: true,
+          modifierGroups: const <ModifierGroup>[eggGroup],
+        ),
+      );
+      addAddon(
+        AddonItem(
+          id: 'sample-gp-water',
+          name: 'น้ำดื่ม (ตัวอย่าง)',
+          category: 'เครื่องดื่ม',
+          price: 1500,
+          cost: 500,
+          stock: 100,
+          isSample: true,
+        ),
+      );
+      for (var i = 1; i <= 2; i++) {
+        addTable(
+          DiningTable(
+            id: 'sample-gp-t$i',
+            name: 'ตัวอย่าง โต๊ะ $i',
+            seats: 4,
+            zone: 'ในร้าน',
+            isSample: true,
+          ),
+        );
+      }
+  }
+
+  return <String, int>{
+    'packages': addedPackages,
+    'addons': addedAddons,
+    'tables': addedTables,
+  };
+}
+
+/// Removes only catalog records flagged with `isSample == true`, without
+/// touching any bills (`sales`), shifts, expenses, or purchases.
+Map<String, int> clearSampleDataInState(PosState s) {
+  final sampleTableIds = s.tables
+      .where((t) => t.isSample)
+      .map((t) => t.id)
+      .toSet();
+  if (s.openTables.keys.any(sampleTableIds.contains)) {
+    throw const PosCommandException(
+      'ยังมีโต๊ะตัวอย่างเปิดใช้งานอยู่ กรุณาปิดโต๊ะก่อนล้างข้อมูลตัวอย่าง',
+    );
+  }
+  final samplePkgIds = s.packages
+      .where((p) => p.isSample)
+      .map((p) => p.id)
+      .toSet();
+  if (s.openTables.values.any((o) => samplePkgIds.contains(o.packageId))) {
+    throw const PosCommandException(
+      'ยังมีโต๊ะที่เปิดใช้แพ็กเกจตัวอย่างอยู่ '
+      'กรุณาปิดโต๊ะก่อนล้างข้อมูลตัวอย่าง',
+    );
+  }
+
+  final pkgBefore = s.packages.length;
+  final addonBefore = s.addons.length;
+  final tableBefore = s.tables.length;
+
+  s.packages.removeWhere((p) => p.isSample);
+  s.addons.removeWhere((a) => a.isSample);
+  s.tables.removeWhere((t) => t.isSample);
+
+  return <String, int>{
+    'packages': pkgBefore - s.packages.length,
+    'addons': addonBefore - s.addons.length,
+    'tables': tableBefore - s.tables.length,
+  };
+}

@@ -83,7 +83,11 @@ class SupabaseStateLoader {
     final results = await Future.wait(<Future<List<Row>>>[
       _all('bank_accounts', '*', 'id'),
       _all('packages', '*', 'name'),
-      _all('addons', 'id, name, category, price, stock, active', 'name'),
+      _all(
+        'addons',
+        'id, name, category, price, stock, active, is_sample, modifier_groups',
+        'name',
+      ),
       _all('suppliers', '*', 'name'),
       _all(
         'ingredients',
@@ -99,7 +103,7 @@ class SupabaseStateLoader {
       _all(
         'bill_lines',
         'id, shop_id, bill_id, line_no, type, item_id, name, qty, price, '
-            'bills!inner(business_date)',
+            'modifiers, bills!inner(business_date)',
         'id',
         since: ('bills.business_date', rawFrom),
       ),

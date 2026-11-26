@@ -1,4 +1,5 @@
 import 'package:app/domain/entities.dart';
+import 'package:app/domain/modifier_models.dart';
 
 /// Head counts for adult (`a`), child (`c`), and free toddler (`f`).
 class HeadsCount {
@@ -80,6 +81,7 @@ class OrderLineItem {
     required this.price,
     this.id,
     this.cost,
+    this.modifiers = const <SelectedModifier>[],
   });
 
   factory fromJson(Map<String, dynamic> json) => OrderLineItem(
@@ -89,6 +91,12 @@ class OrderLineItem {
     qty: (json['qty'] as num).toInt(),
     price: (json['price'] as num).toInt(),
     cost: (json['cost'] as num?)?.toInt(),
+    modifiers: json['modifiers'] is List<dynamic>
+        ? (json['modifiers'] as List<dynamic>)
+              .cast<Map<String, dynamic>>()
+              .map(SelectedModifier.fromJson)
+              .toList()
+        : const <SelectedModifier>[],
   );
 
   final String type;
@@ -97,6 +105,7 @@ class OrderLineItem {
   final int qty;
   final int price;
   final int? cost;
+  final List<SelectedModifier> modifiers;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'type': type,
@@ -105,6 +114,8 @@ class OrderLineItem {
     'qty': qty,
     'price': price,
     if (cost != null) 'cost': cost,
+    if (modifiers.isNotEmpty)
+      'modifiers': modifiers.map((m) => m.toJson()).toList(),
   };
 }
 

@@ -1,3 +1,5 @@
+import 'package:app/domain/modifier_models.dart';
+
 export 'package:app/domain/shop_config.dart';
 export 'package:app/domain/store_entities.dart';
 
@@ -12,6 +14,7 @@ class PackageItem {
     this.freeRule = '',
     this.timeLimit = 0,
     this.active = true,
+    this.isSample = false,
   });
 
   factory fromJson(Map<String, dynamic> json) => PackageItem(
@@ -23,6 +26,7 @@ class PackageItem {
     freeRule: (json['freeRule'] as String?) ?? '',
     timeLimit: (json['timeLimit'] as num?)?.toInt() ?? 0,
     active: (json['active'] as bool?) ?? true,
+    isSample: ((json['isSample'] ?? json['is_sample']) as bool?) ?? false,
   );
 
   final String id;
@@ -33,6 +37,9 @@ class PackageItem {
   final String freeRule;
   final int timeLimit;
   final bool active;
+  final bool isSample;
+
+  PackageItem copy() => copyWith();
 
   PackageItem copyWith({
     String? id,
@@ -43,6 +50,7 @@ class PackageItem {
     String? freeRule,
     int? timeLimit,
     bool? active,
+    bool? isSample,
   }) => PackageItem(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -52,6 +60,7 @@ class PackageItem {
     freeRule: freeRule ?? this.freeRule,
     timeLimit: timeLimit ?? this.timeLimit,
     active: active ?? this.active,
+    isSample: isSample ?? this.isSample,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -63,10 +72,11 @@ class PackageItem {
     'freeRule': freeRule,
     'timeLimit': timeLimit,
     'active': active,
+    if (isSample) 'isSample': true,
   };
 }
 
-/// Addon / beverage item (`addons` in `mock-data.js`).
+/// Addon / beverage / counter product item (`addons` in `mock-data.js`).
 class AddonItem {
   new({
     required this.id,
@@ -76,17 +86,29 @@ class AddonItem {
     required this.cost,
     required this.stock,
     this.active = true,
+    this.isSample = false,
+    this.modifierGroups = const <ModifierGroup>[],
   });
 
-  factory fromJson(Map<String, dynamic> json) => AddonItem(
-    id: json['id'] as String,
-    name: json['name'] as String,
-    category: (json['category'] as String?) ?? '',
-    price: (json['price'] as num).toInt(),
-    cost: (json['cost'] as num).toInt(),
-    stock: (json['stock'] as num).toInt(),
-    active: (json['active'] as bool?) ?? true,
-  );
+  factory fromJson(Map<String, dynamic> json) {
+    final rawGroups = json['modifierGroups'] ?? json['modifier_groups'];
+    return AddonItem(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      category: (json['category'] as String?) ?? '',
+      price: (json['price'] as num).toInt(),
+      cost: (json['cost'] as num).toInt(),
+      stock: (json['stock'] as num).toInt(),
+      active: (json['active'] as bool?) ?? true,
+      isSample: ((json['isSample'] ?? json['is_sample']) as bool?) ?? false,
+      modifierGroups: rawGroups is List<dynamic>
+          ? rawGroups
+                .cast<Map<String, dynamic>>()
+                .map(ModifierGroup.fromJson)
+                .toList()
+          : const <ModifierGroup>[],
+    );
+  }
 
   final String id;
   final String name;
@@ -95,8 +117,11 @@ class AddonItem {
   final int cost;
   int stock;
   final bool active;
+  final bool isSample;
+  final List<ModifierGroup> modifierGroups;
 
-  AddonItem copy() => copyWith();
+  AddonItem copy() =>
+      copyWith(modifierGroups: List<ModifierGroup>.from(modifierGroups));
 
   AddonItem copyWith({
     String? id,
@@ -106,6 +131,8 @@ class AddonItem {
     int? cost,
     int? stock,
     bool? active,
+    bool? isSample,
+    List<ModifierGroup>? modifierGroups,
   }) => AddonItem(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -114,6 +141,8 @@ class AddonItem {
     cost: cost ?? this.cost,
     stock: stock ?? this.stock,
     active: active ?? this.active,
+    isSample: isSample ?? this.isSample,
+    modifierGroups: modifierGroups ?? this.modifierGroups,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -124,6 +153,9 @@ class AddonItem {
     'cost': cost,
     'stock': stock,
     'active': active,
+    if (isSample) 'isSample': true,
+    if (modifierGroups.isNotEmpty)
+      'modifierGroups': modifierGroups.map((g) => g.toJson()).toList(),
   };
 }
 

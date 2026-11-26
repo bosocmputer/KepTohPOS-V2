@@ -1,5 +1,6 @@
 import 'package:app/core/data/supabase/supabase_pos_base.dart';
 import 'package:app/domain/domain.dart';
+import 'package:app/domain/pos_command_exception.dart';
 import 'package:app/domain/setup_shop_ops.dart';
 
 const SetupCrudResult _kNeedsOwner = SetupCrudResult.failure(
@@ -123,6 +124,7 @@ mixin SupabasePosSetupCommands on SupabasePosBase implements PosRepository {
       'free_rule': i.freeRule,
       'time_limit_min': i.timeLimit,
       'active': i.active,
+      'is_sample': i.isSample,
     }),
   );
 
@@ -140,6 +142,8 @@ mixin SupabasePosSetupCommands on SupabasePosBase implements PosRepository {
         'cost': i.cost,
         'stock': i.stock,
         'active': i.active,
+        'is_sample': i.isSample,
+        'modifier_groups': i.modifierGroups.map((g) => g.toJson()).toList(),
       },
     ),
   );
@@ -184,6 +188,7 @@ mixin SupabasePosSetupCommands on SupabasePosBase implements PosRepository {
       'name': i.name,
       'seats': i.seats,
       'zone': i.zone,
+      'is_sample': i.isSample,
     }),
   );
 
@@ -297,4 +302,101 @@ mixin SupabasePosSetupCommands on SupabasePosBase implements PosRepository {
 
   @override
   Future<SetupCrudResult> advanceSimulationDay() async => _kDemoOnly;
+
+  @override
+  Future<void> updateShopBusinessType({
+    required BusinessType businessType,
+    bool generalPosUseTables = false,
+  }) async {
+    if (!hasOwnerSession) {
+      throw const PosCommandException(
+        'กรุณาเข้าสู่ระบบบัญชีเจ้าของร้านก่อนแก้ไขข้อมูลร้าน',
+      );
+    }
+    updateShopBusinessTypeInState(
+      posState.copy(),
+      businessType: businessType,
+      generalPosUseTables: generalPosUseTables,
+    );
+    try {
+      await ownerClient!.rpc<void>(
+        'update_shop_business_type',
+        params: <String, dynamic>{
+          'p_shop_id': shopId,
+          'p_business_type': businessType.code,
+          'p_general_pos_use_tables': generalPosUseTables,
+        },
+      );
+      await reload();
+    } on Object catch (e) {
+      throw describeError(e);
+    }
+  }
+
+  @override
+  Future<Map<String, int>> seedBusinessTemplate(
+    BusinessType businessType,
+  ) async {
+    if (!hasOwnerSession) {
+      throw const PosCommandException(
+        'กรุณาเข้าสู่ระบบบัญชีเจ้าของร้านก่อนแก้ไขข้อมูลร้าน',
+      );
+    }
+    try {
+      final res = await ownerClient!.rpc<Map<String, dynamic>>(
+        'seed_business_template',
+        params: <String, dynamic>{
+          'p_shop_id': shopId,
+          'p_business_type': businessType.code,
+        },
+      );
+      await reload();
+      return <String, int>{
+        for (final entry in res.entries)
+          if (entry.value is num) entry.key: (entry.value as num).toInt(),
+      };
+    } on Object catch (e) {
+      throw describeError(e);
+    }
+  }
+
+  @override
+  Future<Map<String, int>> clearSampleData() async {
+    if (!hasOwnerSession) {
+      throw const PosCommandException(
+        'กรุณาเข้าสู่ระบบบัญชีเจ้าของร้านก่อนแก้ไขข้อมูลร้าน',
+      );
+    }
+    clearSampleDataInState(posState.copy());
+    try {
+      final res = await ownerClient!.rpc<Map<String, dynamic>>(
+        'clear_sample_data',
+        params: <String, dynamic>{'p_shop_id': shopId},
+      );
+      await reload();
+      return <String, int>{
+        for (final entry in res.entries)
+          if (entry.value is num) entry.key: (entry.value as num).toInt(),
+      };
+    } on Object catch (e) {
+      throw describeError(e);
+    }
+  }
+
+  @override
+  Future<void> dismissSetupGuide() async {
+    final next = posState.copy();
+    next.shop = next.shop.copyWith(setupGuideDismissed: true);
+    posState = next.freeze();
+    if (!controller.isClosed) controller.add(posState);
+    if (!hasOwnerSession) return;
+    try {
+      await ownerClient!
+          .from('shops')
+          .update(<String, dynamic>{'setup_guide_dismissed': true})
+          .eq('id', shopId);
+    } on Object {
+      // Kept dismissed locally; next online sync/save retries it.
+    }
+  }
 }

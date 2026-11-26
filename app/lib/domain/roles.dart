@@ -1,3 +1,6 @@
+import 'package:app/domain/business_type.dart';
+import 'package:app/domain/shop_mode_profile.dart';
+
 /// Role labels (`ROLE` in `prototype/index.html`).
 const Map<String, String> kRoles = <String, String>{
   'owner': 'เจ้าของร้าน',
@@ -128,15 +131,30 @@ const List<AppViewSpec> kAppViews = <AppViewSpec>[
     title: 'ตั้งค่าร้าน',
     roles: <String>['owner', 'manager'],
   ),
+  AppViewSpec(
+    id: 'pos',
+    label: 'ขายหน้าร้าน',
+    icon: 'pos',
+    title: 'ขายหน้าร้าน',
+  ),
 ];
+
+ShopModeProfile _effectiveMode(ShopModeProfile? modeProfile) =>
+    modeProfile ?? ShopModeProfile.forType(BusinessType.buffetClassic);
 
 /// Checks whether a staff [role] can access [view].
 bool canRoleAccessView(String role, AppViewSpec view) =>
     view.roles == null || view.roles!.contains(role);
 
 /// Checks whether a staff [role] can access a view by [viewId] (or path).
-bool canAccessViewId(String role, String viewId) {
+bool canAccessViewId(
+  String role,
+  String viewId, {
+  ShopModeProfile? modeProfile,
+}) {
+  final profile = _effectiveMode(modeProfile);
   final base = viewId.split('/').first;
+  if (!profile.isViewEnabled(base)) return false;
   for (final v in kAppViews) {
     if (v.id == base) return canRoleAccessView(role, v);
   }
@@ -144,26 +162,40 @@ bool canAccessViewId(String role, String viewId) {
 }
 
 /// Returns all [AppViewSpec] entries accessible to [role].
-List<AppViewSpec> allowedViewsForRole(String role) =>
-    kAppViews.where((v) => canRoleAccessView(role, v)).toList();
+List<AppViewSpec> allowedViewsForRole(
+  String role, {
+  ShopModeProfile? modeProfile,
+}) {
+  final profile = _effectiveMode(modeProfile);
+  final byId = <String, AppViewSpec>{for (final v in kAppViews) v.id: v};
+  return <AppViewSpec>[
+    for (final id in profile.visibleNavViews)
+      if (byId[id] != null && canRoleAccessView(role, byId[id]!)) byId[id]!,
+  ];
+}
 
 /// Views built on costs and profit, hidden from a manager the owner has not
 /// allowed to see costs (`StaffMember.seesCosts`).
 const Set<String> kCostViewIds = <String>{'dashboard', 'reports'};
 
 /// [allowedViewsForRole] minus the cost views when [seesCosts] is false.
-List<AppViewSpec> allowedViewsFor(String role, {required bool seesCosts}) =>
-    allowedViewsForRole(role)
-        .where((v) => seesCosts || !kCostViewIds.contains(v.id))
-        .toList();
+List<AppViewSpec> allowedViewsFor(
+  String role, {
+  required bool seesCosts,
+  ShopModeProfile? modeProfile,
+}) => allowedViewsForRole(
+  role,
+  modeProfile: modeProfile,
+).where((v) => seesCosts || !kCostViewIds.contains(v.id)).toList();
 
 /// [canAccessViewId] that also hides the cost views when [seesCosts] is false.
 bool canAccessViewIdFor(
   String role,
   String viewId, {
   required bool seesCosts,
+  ShopModeProfile? modeProfile,
 }) =>
-    canAccessViewId(role, viewId) &&
+    canAccessViewId(role, viewId, modeProfile: modeProfile) &&
     (seesCosts || !kCostViewIds.contains(viewId.split('/').first));
 
 /// Zero-pads [n] to length [l].

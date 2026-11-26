@@ -1,3 +1,4 @@
+import 'package:app/domain/business_type.dart';
 import 'package:app/domain/store_entities.dart';
 
 /// Store configuration (`shop` in `prototype/data/mock-data.js`).
@@ -30,6 +31,9 @@ class ShopConfig {
     this.themePalette = 'orange',
     this.bankAccounts = kDefaultBankAccounts,
     this.logoDataUrl = '',
+    this.businessType = BusinessType.buffetClassic,
+    this.generalPosUseTables = false,
+    this.setupGuideDismissed = false,
   });
 
   factory fromJson(Map<String, dynamic> json) => ShopConfig(
@@ -64,6 +68,17 @@ class ShopConfig {
               .toList()
         : kDefaultBankAccounts,
     logoDataUrl: (json['logoDataUrl'] as String?) ?? '',
+    businessType: BusinessType.fromCode(
+      (json['businessType'] ?? json['business_type']) as String?,
+    ),
+    generalPosUseTables:
+        ((json['generalPosUseTables'] ?? json['general_pos_use_tables'])
+            as bool?) ??
+        false,
+    setupGuideDismissed:
+        ((json['setupGuideDismissed'] ?? json['setup_guide_dismissed'])
+            as bool?) ??
+        false,
   );
 
   final String name;
@@ -96,6 +111,9 @@ class ShopConfig {
   final String themePalette;
   final List<BankAccountItem> bankAccounts;
   final String logoDataUrl;
+  final BusinessType businessType;
+  final bool generalPosUseTables;
+  final bool setupGuideDismissed;
 
   List<BankAccountItem> get activeBankAccounts =>
       bankAccounts.where((b) => b.active).toList();
@@ -128,6 +146,9 @@ class ShopConfig {
     String? themePalette,
     List<BankAccountItem>? bankAccounts,
     String? logoDataUrl,
+    BusinessType? businessType,
+    bool? generalPosUseTables,
+    bool? setupGuideDismissed,
   }) => ShopConfig(
     name: name ?? this.name,
     branch: branch ?? this.branch,
@@ -156,6 +177,9 @@ class ShopConfig {
     themePalette: themePalette ?? this.themePalette,
     bankAccounts: bankAccounts ?? this.bankAccounts,
     logoDataUrl: logoDataUrl ?? this.logoDataUrl,
+    businessType: businessType ?? this.businessType,
+    generalPosUseTables: generalPosUseTables ?? this.generalPosUseTables,
+    setupGuideDismissed: setupGuideDismissed ?? this.setupGuideDismissed,
   );
 
   /// Serializes this [ShopConfig] to a JSON map matching `shop.json`.
@@ -186,5 +210,8 @@ class ShopConfig {
     'themePalette': themePalette,
     'bankAccounts': bankAccounts.map((b) => b.toJson()).toList(),
     if (logoDataUrl.isNotEmpty) 'logoDataUrl': logoDataUrl,
+    'businessType': businessType.code,
+    'generalPosUseTables': generalPosUseTables,
+    'setupGuideDismissed': setupGuideDismissed,
   };
 }

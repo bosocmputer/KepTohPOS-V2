@@ -94,7 +94,9 @@ class SyncCenter {
 
   /// The bill a command is about, or `null` when it is not about a bill.
   static String? billIdOf(OutboxEntry e) =>
-      e.fn == 'settle_bill' || e.fn == 'void_bill'
+      e.fn == 'settle_bill' ||
+          e.fn == 'sell_counter_bill' ||
+          e.fn == 'void_bill'
       ? (jsonDecode(e.params) as Map<String, dynamic>)['p_bill_id'] as String?
       : null;
 

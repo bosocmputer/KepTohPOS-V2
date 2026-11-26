@@ -8,6 +8,7 @@ import 'package:hugeicons/hugeicons.dart';
 /// All icons across the app must be resolved through [AppIcons] / [AppIcon].
 abstract final class AppIcons {
   static const Map<String, IconData> byName = <String, IconData>{
+    'pos': HugeIcons.strokeRoundedCreditCardPos,
     'tables': HugeIcons.strokeRoundedGridView,
     'table': HugeIcons.strokeRoundedRestaurantTable,
     'receipt': HugeIcons.strokeRoundedInvoice02,

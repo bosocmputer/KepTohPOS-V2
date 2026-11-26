@@ -94,4 +94,39 @@ mixin MockPosSetupCommands implements PosSetupCommands {
   @override
   Future<SetupCrudResult> advanceSimulationDay() =>
       _run(advanceSimulationDayInState);
+
+  @override
+  Future<void> updateShopBusinessType({
+    required BusinessType businessType,
+    bool generalPosUseTables = false,
+  }) async {
+    update(
+      (s) => updateShopBusinessTypeInState(
+        s,
+        businessType: businessType,
+        generalPosUseTables: generalPosUseTables,
+      ),
+    );
+  }
+
+  @override
+  Future<Map<String, int>> seedBusinessTemplate(
+    BusinessType businessType,
+  ) async {
+    late Map<String, int> counts;
+    update((s) => counts = seedBusinessTemplateInState(s, businessType));
+    return counts;
+  }
+
+  @override
+  Future<Map<String, int>> clearSampleData() async {
+    late Map<String, int> counts;
+    update((s) => counts = clearSampleDataInState(s));
+    return counts;
+  }
+
+  @override
+  Future<void> dismissSetupGuide() async {
+    update((s) => s.shop = s.shop.copyWith(setupGuideDismissed: true));
+  }
 }

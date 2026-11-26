@@ -186,6 +186,19 @@ abstract class PosRepository implements PosSetupCommands {
     DateTime? now,
   });
 
+  /// Sells items directly at the counter (without opening a table) and
+  /// returns the created [BillRecord].
+  Future<BillRecord> sellCounterBill({
+    required String billId,
+    required List<CounterCartItem> items,
+    required String methodId,
+    required int received,
+    int discount = 0,
+    String? bankAccountId,
+    String? roundingOverride,
+    DateTime? at,
+  });
+
   /// Voids a bill; returns `false` if not permitted, unknown or already voided.
   Future<bool> voidSale({
     required String billId,
