@@ -844,5 +844,54 @@ void main() {
         expect(find.byKey(const ValueKey('setup-tab-qrMenu')), findsOneWidget);
       },
     );
+
+    testWidgets('drink_stall (non-buffet_qr) mode shows เมนู QR count in '
+        'clear-samples confirm dialog when sample qrMenuItems exist', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final repo = _buildRepo(fixedNow: fixedNow)
+        ..update((s) {
+          s.shop = s.shop.copyWith(businessType: BusinessType.drinkStall);
+          s.packages.removeWhere((p) => p.isSample);
+          s.addons.removeWhere((a) => a.isSample);
+          s.tables.removeWhere((t) => t.isSample);
+          s.qrMenuItems
+            ..clear()
+            ..addAll(const <QrMenuItem>[
+              QrMenuItem(
+                id: 'qr-s1',
+                name: 'หมูสามชั้นตัวอย่าง',
+                isSample: true,
+              ),
+              QrMenuItem(
+                id: 'qr-s2',
+                name: 'เนื้อริบอายตัวอย่าง',
+                isSample: true,
+              ),
+            ]);
+        });
+
+      await tester.pumpWidget(_wrapApp(SetupPage(repo: repo)));
+      await tester.pumpAndSettle();
+
+      final clearBtn = find.byKey(const ValueKey('setup-clear-sample-btn'));
+      expect(clearBtn, findsOneWidget);
+      await tester.ensureVisible(clearBtn);
+      await tester.tap(clearBtn);
+      await tester.pumpAndSettle();
+
+      final confirm = find.byKey(const ValueKey('setup-clear-sample-confirm'));
+      expect(confirm, findsOneWidget);
+      expect(
+        find.descendant(
+          of: confirm,
+          matching: find.textContaining('2 เมนู QR'),
+        ),
+        findsOneWidget,
+      );
+    });
   });
 }

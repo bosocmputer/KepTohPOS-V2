@@ -159,25 +159,45 @@ Map<String, int> seedBusinessTemplateInState(
   var addedQrMenuItems = 0;
 
   void addPkg(PackageItem pkg) {
-    if (s.packages.any((p) => p.id == pkg.id)) return;
+    final norm = pkg.name.trim().toLowerCase();
+    if (s.packages.any(
+      (p) => p.id == pkg.id || p.name.trim().toLowerCase() == norm,
+    )) {
+      return;
+    }
     s.packages.add(pkg);
     addedPackages++;
   }
 
   void addAddon(AddonItem addon) {
-    if (s.addons.any((a) => a.id == addon.id)) return;
+    final norm = addon.name.trim().toLowerCase();
+    if (s.addons.any(
+      (a) => a.id == addon.id || a.name.trim().toLowerCase() == norm,
+    )) {
+      return;
+    }
     s.addons.add(addon);
     addedAddons++;
   }
 
   void addTable(DiningTable table) {
-    if (s.tables.any((t) => t.id == table.id)) return;
+    final norm = table.name.trim().toLowerCase();
+    if (s.tables.any(
+      (t) => t.id == table.id || t.name.trim().toLowerCase() == norm,
+    )) {
+      return;
+    }
     s.tables.add(table);
     addedTables++;
   }
 
   void addQrMenu(QrMenuItem item) {
-    if (s.qrMenuItems.any((q) => q.id == item.id)) return;
+    final norm = item.name.trim().toLowerCase();
+    if (s.qrMenuItems.any(
+      (q) => q.id == item.id || q.name.trim().toLowerCase() == norm,
+    )) {
+      return;
+    }
     s.qrMenuItems.add(item);
     addedQrMenuItems++;
   }
@@ -291,11 +311,12 @@ Map<String, int> seedBusinessTemplateInState(
         );
       }
       if (businessType == BusinessType.buffetQr) {
-        const qrSamples = <(String, String, String, int, String)>[
+        const qrSamples = <(String, String, String, int, int, String)>[
           (
             'sample-qr-1',
             'เนื้อหมู',
             'สามชั้นสไลด์',
+            0,
             1,
             '/images/templates/pork-belly-slice.webp',
           ),
@@ -303,6 +324,7 @@ Map<String, int> seedBusinessTemplateInState(
             'sample-qr-2',
             'เนื้อหมู',
             'สันคอหมูสไลด์',
+            0,
             2,
             '/images/templates/pork-neck-slice.webp',
           ),
@@ -310,6 +332,7 @@ Map<String, int> seedBusinessTemplateInState(
             'sample-qr-3',
             'เนื้อหมู',
             'เบคอนรมควัน',
+            5900,
             3,
             '/images/templates/smoked-bacon.webp',
           ),
@@ -317,6 +340,7 @@ Map<String, int> seedBusinessTemplateInState(
             'sample-qr-4',
             'เนื้อวัว',
             'เนื้อริบอายสไลด์',
+            7900,
             4,
             '/images/templates/ribeye-beef-slice.webp',
           ),
@@ -324,6 +348,7 @@ Map<String, int> seedBusinessTemplateInState(
             'sample-qr-5',
             'ซีฟู้ด',
             'กุ้งสด',
+            0,
             5,
             '/images/templates/fresh-shrimp.webp',
           ),
@@ -331,6 +356,7 @@ Map<String, int> seedBusinessTemplateInState(
             'sample-qr-6',
             'ซีฟู้ด',
             'ปลาหมึกสด',
+            0,
             6,
             '/images/templates/fresh-squid.webp',
           ),
@@ -338,6 +364,7 @@ Map<String, int> seedBusinessTemplateInState(
             'sample-qr-7',
             'ลูกชิ้น',
             'ลูกชิ้นรวมมิตร',
+            0,
             7,
             '/images/templates/mixed-meatballs.webp',
           ),
@@ -345,6 +372,7 @@ Map<String, int> seedBusinessTemplateInState(
             'sample-qr-8',
             'ลูกชิ้น',
             'เต้าหู้ชีส',
+            0,
             8,
             '/images/templates/cheese-tofu.webp',
           ),
@@ -352,6 +380,7 @@ Map<String, int> seedBusinessTemplateInState(
             'sample-qr-9',
             'ผักและเส้น',
             'ผักรวม',
+            0,
             9,
             '/images/templates/mixed-veggies.webp',
           ),
@@ -359,6 +388,7 @@ Map<String, int> seedBusinessTemplateInState(
             'sample-qr-10',
             'ผักและเส้น',
             'วุ้นเส้น',
+            0,
             10,
             '/images/templates/glass-noodles.webp',
           ),
@@ -366,6 +396,7 @@ Map<String, int> seedBusinessTemplateInState(
             'sample-qr-11',
             'ผักและเส้น',
             'เห็ดเข็มทอง',
+            0,
             11,
             '/images/templates/enoki-mushroom.webp',
           ),
@@ -373,16 +404,19 @@ Map<String, int> seedBusinessTemplateInState(
             'sample-qr-12',
             'น้ำจิ้ม',
             'น้ำจิ้มสุกี้/ซีฟู้ด',
+            0,
             12,
             '/images/templates/suki-seafood-sauce.webp',
           ),
         ];
-        for (final (id, category, name, order, imageUrl) in qrSamples) {
+        for (final (id, category, name, priceExtra, order, imageUrl)
+            in qrSamples) {
           addQrMenu(
             QrMenuItem(
               id: id,
               category: category,
               name: name,
+              priceExtra: priceExtra,
               isSample: true,
               sortOrder: order,
               imageUrl: imageUrl,

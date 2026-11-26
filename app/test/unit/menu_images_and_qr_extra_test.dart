@@ -209,6 +209,44 @@ void main() {
         ...qr.qrMenuItems.map((e) => e.imageUrl),
       };
       expect(allUniqueSlugs.length, 29);
+
+      final bacon = qr.qrMenuItems.firstWhere((q) => q.name == 'เบคอนรมควัน');
+      final ribeye = qr.qrMenuItems.firstWhere(
+        (q) => q.name == 'เนื้อริบอายสไลด์',
+      );
+      expect(bacon.priceExtra, 5900);
+      expect(ribeye.priceExtra, 7900);
+      for (final q in qr.qrMenuItems.where(
+        (q) => q.name != 'เบคอนรมควัน' && q.name != 'เนื้อริบอายสไลด์',
+      )) {
+        expect(q.priceExtra, 0);
+      }
+    });
+
+    test('deduplicates across mode switches and repeated seeding', () {
+      final state = emptyState();
+      final first = seedBusinessTemplateInState(state, BusinessType.buffetQr);
+      expect(first['addons'], 3);
+      expect(first['qr_menu_items'], 12);
+
+      final reseed = seedBusinessTemplateInState(state, BusinessType.buffetQr);
+      expect(reseed['packages'], 0);
+      expect(reseed['addons'], 0);
+      expect(reseed['tables'], 0);
+      expect(reseed['qr_menu_items'], 0);
+
+      final switched = seedBusinessTemplateInState(
+        state,
+        BusinessType.generalPos,
+      );
+      expect(switched['addons'], 7);
+      expect(
+        state.addons
+            .where((a) => a.name.trim().toLowerCase() == 'น้ำเปล่า')
+            .length,
+        1,
+      );
+      expect(state.addons.length, 10);
     });
   });
 

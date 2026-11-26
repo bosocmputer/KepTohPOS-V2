@@ -380,14 +380,14 @@ class _PosViewState extends State<_PosView> {
             sliver: SliverGrid(
               gridDelegate: isWide
                   ? const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 210,
-                      mainAxisExtent: 164,
+                      maxCrossAxisExtent: 205,
+                      mainAxisExtent: 232,
                       crossAxisSpacing: AppDimensions.space3,
                       mainAxisSpacing: AppDimensions.space3,
                     )
                   : const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
-                      mainAxisExtent: 164,
+                      mainAxisExtent: 210,
                       crossAxisSpacing: AppDimensions.space2_5,
                       mainAxisSpacing: AppDimensions.space2_5,
                     ),
@@ -395,6 +395,7 @@ class _PosViewState extends State<_PosView> {
                 final addon = addons[index];
                 return _ProductCard(
                   addon: addon,
+                  imageHeight: isWide ? 136 : 116,
                   onTap: () => _onTapProduct(context, cubit, addon),
                 );
               }, childCount: addons.length),
@@ -502,9 +503,14 @@ class _CategoryChip extends StatelessWidget {
 }
 
 class _ProductCard extends StatelessWidget {
-  const new({required this.addon, required this.onTap});
+  const new({
+    required this.addon,
+    required this.imageHeight,
+    required this.onTap,
+  });
 
   final AddonItem addon;
+  final double imageHeight;
   final VoidCallback onTap;
 
   @override
@@ -515,6 +521,7 @@ class _ProductCard extends StatelessWidget {
 
     return Material(
       key: ValueKey('pos-product-${addon.id}'),
+      clipBehavior: Clip.antiAlias,
       color: t.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
@@ -523,49 +530,76 @@ class _ProductCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-        child: Padding(
-          padding: const EdgeInsets.all(AppDimensions.space3),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: imageHeight,
+              width: double.infinity,
+              child: Stack(
                 children: [
-                  MenuItemImage(
-                    imageUrl: addon.imageUrl,
-                    category: addon.category,
-                    name: addon.name,
-                    size: 52,
-                    borderRadius: AppDimensions.radiusSm,
+                  Positioned.fill(
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(AppDimensions.radiusMd),
+                      ),
+                      child: MenuItemImage(
+                        imageUrl: addon.imageUrl,
+                        category: addon.category,
+                        name: addon.name,
+                        width: double.infinity,
+                        height: imageHeight,
+                        borderRadius: 0,
+                      ),
+                    ),
                   ),
-                  const Spacer(),
                   if (addon.isSample)
-                    Pill(
-                      key: ValueKey('pos-sample-badge-${addon.id}'),
-                      label: 'ตัวอย่าง',
-                      tone: PillTone.orange,
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      child: Pill(
+                        key: ValueKey('pos-sample-badge-${addon.id}'),
+                        label: 'ตัวอย่าง',
+                        tone: PillTone.orange,
+                      ),
+                    ),
+                  if (addon.stock <= 0)
+                    const Positioned(
+                      right: 8,
+                      top: 8,
+                      child: Pill(label: 'สต็อก 0', tone: PillTone.red),
+                    )
+                  else if (hasMods)
+                    const Positioned(
+                      right: 8,
+                      top: 8,
+                      child: Pill(label: 'เลือกตัวเลือก'),
                     ),
                 ],
               ),
-              const SizedBox(height: AppDimensions.space2),
-              Text(
-                addon.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: tt.bodyMedium?.copyWith(
-                  color: t.ink,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const Spacer(),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      addon.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: tt.bodyMedium?.copyWith(
+                        color: t.ink,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
                       bahtSmart(addon.price),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: tt.titleSmall?.copyWith(
+                      style: tt.titleMedium?.copyWith(
                         color: t.primaryInk,
                         fontWeight: FontWeight.w700,
                         fontFeatures: const <FontFeature>[
@@ -573,27 +607,11 @@ class _ProductCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                  ),
-                  if (hasMods)
-                    Text(
-                      'เลือกตัวเลือก',
-                      style: tt.labelSmall?.copyWith(
-                        color: t.muted,
-                        fontSize: AppDimensions.fsXs,
-                      ),
-                    )
-                  else if (addon.stock <= 0)
-                    Text(
-                      'สต็อก 0',
-                      style: tt.labelSmall?.copyWith(
-                        color: t.muted,
-                        fontSize: AppDimensions.fsXs,
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

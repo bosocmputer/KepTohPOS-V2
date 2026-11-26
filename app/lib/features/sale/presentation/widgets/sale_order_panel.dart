@@ -59,6 +59,7 @@ class _SaleOrderPanelState extends State<SaleOrderPanel> {
         .where((x) => (state.ad[x.id] ?? 0) > 0)
         .toList();
     final sentRows = state.sentRows;
+    final qrExtraLines = state.qrExtraLines;
     final bodyContent = Padding(
       padding: const EdgeInsets.all(AppDimensions.space4),
       child: Column(
@@ -118,6 +119,75 @@ class _SaleOrderPanelState extends State<SaleOrderPanel> {
                 removeLabel: 'ลบ ${l.name}',
                 removeOff: staff.role == 'cashier',
                 onRemove: () => widget.onOpenRemoveModal('${l.kind}:${l.key}'),
+              ),
+          ],
+          if (qrExtraLines.isNotEmpty) ...[
+            Divider(color: t.line, height: AppDimensions.space6),
+            Text(
+              'สั่งเพิ่มผ่าน QR · คิดราคาเพิ่ม',
+              style: tt.titleMedium?.copyWith(color: t.ink),
+            ),
+            const SizedBox(height: AppDimensions.space1_5),
+            for (final l in qrExtraLines)
+              Padding(
+                key: ValueKey('qr-extra-line-${l.id ?? l.name}'),
+                padding: const EdgeInsets.symmetric(
+                  vertical: AppDimensions.space1_5,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: AppDimensions.avatarSm,
+                      height: AppDimensions.avatarSm,
+                      decoration: BoxDecoration(
+                        color: t.surface2,
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusSm,
+                        ),
+                      ),
+                      child: Center(
+                        child: AppIcon(
+                          'qr',
+                          size: AppDimensions.iconSm,
+                          color: t.primaryInk,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppDimensions.space2_5),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${l.name} × ${l.qty}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: tt.bodyMedium?.copyWith(
+                              color: t.ink,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (l.qty > 1)
+                            Text(
+                              '${bahtSmart(l.price)} / รายการ',
+                              style: tt.labelSmall?.copyWith(color: t.muted),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppDimensions.space2),
+                    Text(
+                      bahtSmart(l.price * l.qty),
+                      style: tt.bodyMedium?.copyWith(
+                        color: t.ink,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
           ],
         ],

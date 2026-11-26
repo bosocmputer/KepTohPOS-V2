@@ -670,5 +670,96 @@ void main() {
       );
       expect(searchTextFieldAfterMod.controller?.text, isEmpty);
     });
+
+    testWidgets(
+      'photo-first hero _ProductCard renders full-width MenuItemImage '
+      '(136 desktop / 116 mobile) and overlaid badges without overflow',
+      (tester) async {
+        const png1x1 =
+            'data:image/png;base64,'
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+'
+            'M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+        final state = _makeDrinkStallState();
+        final waterIdx = state.addons.indexWhere((a) => a.id == 'water-1');
+        state.addons[waterIdx] = state.addons[waterIdx].copyWith(
+          imageUrl: png1x1,
+          stock: 0,
+        );
+        final teaIdx = state.addons.indexWhere(
+          (a) => a.id == 'sample-dr-thai-tea',
+        );
+        state.addons[teaIdx] = state.addons[teaIdx].copyWith(imageUrl: png1x1);
+
+        final repo = MockPosRepository.fromState(state, sessionStaffId: 'st1');
+
+        // 1. Desktop 1280x800 -> imageHeight == 136
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.build(brightness: Brightness.light),
+            home: Scaffold(
+              body: PosPage(repo: repo, now: fixedNow),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final teaCard = find.byKey(
+          const ValueKey('pos-product-sample-dr-thai-tea'),
+        );
+        final teaImgFinder = find.descendant(
+          of: teaCard,
+          matching: find.byType(MenuItemImage),
+        );
+        expect(teaImgFinder, findsOneWidget);
+        expect(tester.widget<MenuItemImage>(teaImgFinder).height, 136);
+        expect(tester.getSize(teaImgFinder).height, 136);
+        expect(
+          tester.getSize(teaImgFinder).width,
+          closeTo(tester.getSize(teaCard).width, 0.5),
+        );
+        expect(
+          find.descendant(
+            of: teaCard,
+            matching: find.byKey(
+              const ValueKey('pos-sample-badge-sample-dr-thai-tea'),
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: teaCard, matching: find.text('เลือกตัวเลือก')),
+          findsOneWidget,
+        );
+
+        final waterCard = find.byKey(const ValueKey('pos-product-water-1'));
+        expect(
+          find.descendant(of: waterCard, matching: find.text('สต็อก 0')),
+          findsOneWidget,
+        );
+
+        // 2. Tablet 1024x768 -> zero overflow
+        await tester.binding.setSurfaceSize(const Size(1024, 768));
+        await tester.pumpAndSettle();
+
+        // 3. Mobile 390x844 -> imageHeight == 116 & full-width without overflow
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        await tester.pumpAndSettle();
+
+        expect(tester.widget<MenuItemImage>(teaImgFinder).height, 116);
+        expect(tester.getSize(teaImgFinder).height, 116);
+        expect(
+          tester.getSize(teaImgFinder).width,
+          closeTo(tester.getSize(teaCard).width, 0.5),
+        );
+        expect(
+          find.descendant(of: teaCard, matching: find.text('เลือกตัวเลือก')),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

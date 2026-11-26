@@ -41,6 +41,54 @@ class ProductCard extends StatelessWidget {
   final bool selected;
   final VoidCallback? onTap;
 
+  List<Widget> _buildDetailChildren(AppTokens tokens, TextTheme textTheme) => [
+    Text(
+      name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: textTheme.bodyMedium?.copyWith(
+        color: tokens.ink,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    if (subtitle != null && subtitle!.isNotEmpty) ...[
+      const SizedBox(height: AppDimensions.spaceHalf),
+      Text(
+        subtitle!,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: textTheme.labelSmall?.copyWith(
+          color: tokens.muted,
+          fontSize: AppDimensions.fsXs,
+        ),
+      ),
+    ],
+    const SizedBox(height: AppDimensions.space1_5),
+    ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AppDimensions.btnSmH),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          if (showCategoryPill &&
+              trailingFooter == null &&
+              category != null &&
+              category!.isNotEmpty)
+            Flexible(
+              child: Pill(label: category, tone: PillTone.orange),
+            ),
+          Text(
+            baht(price),
+            style: textTheme.titleLarge?.copyWith(
+              color: selected ? tokens.primary : tokens.ink,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          ?trailingFooter,
+        ],
+      ),
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
@@ -49,10 +97,12 @@ class ProductCard extends StatelessWidget {
     final resolvedIcon = icon ?? AppIcons.forCategory(category);
     final boxHeight = imageHeight ?? AppDimensions.productCardImgH;
     final hasImage = imageUrl.trim().isNotEmpty;
+    final detailChildren = _buildDetailChildren(tokens, textTheme);
 
     return Opacity(
       opacity: outOfStock ? 0.5 : 1,
       child: Material(
+        clipBehavior: hasImage ? Clip.antiAlias : Clip.none,
         color: tokens.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
@@ -66,117 +116,107 @@ class ProductCard extends StatelessWidget {
         child: InkWell(
           onTap: outOfStock ? null : onTap,
           borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-          child: Padding(
-            padding: const EdgeInsets.all(AppDimensions.space3),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  height: boxHeight,
-                  decoration: BoxDecoration(
-                    color: tokens.surface2,
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
-                  ),
-                  child: Stack(
-                    children: [
-                      if (hasImage)
-                        Positioned.fill(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(
-                              AppDimensions.radiusSm,
-                            ),
-                            child: MenuItemImage(
-                              imageUrl: imageUrl,
-                              category: category ?? '',
-                              name: name,
-                              width: double.infinity,
-                              height: boxHeight,
-                              borderRadius: AppDimensions.radiusSm,
+          child: hasImage
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      height: boxHeight,
+                      width: double.infinity,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: ClipRRect(
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(AppDimensions.radiusMd),
+                              ),
+                              child: MenuItemImage(
+                                imageUrl: imageUrl,
+                                category: category ?? '',
+                                name: name,
+                                width: double.infinity,
+                                height: boxHeight,
+                                borderRadius: 0,
+                              ),
                             ),
                           ),
-                        )
-                      else
-                        Center(
-                          child: iconData != null
-                              ? Icon(
-                                  iconData,
-                                  size: AppDimensions.icon2xl,
-                                  color: selected
-                                      ? tokens.primary
-                                      : tokens.muted,
-                                )
-                              : AppIcon(
-                                  resolvedIcon,
-                                  size: AppDimensions.icon2xl,
-                                  color: selected
-                                      ? tokens.primary
-                                      : tokens.muted,
-                                ),
-                        ),
-                      if (stock != null)
-                        Positioned(
-                          right: AppDimensions.space2,
-                          top: AppDimensions.space2,
-                          child: Pill(
-                            label: outOfStock ? 'หมด' : 'เหลือ $stock',
-                            tone: outOfStock ? PillTone.red : PillTone.neutral,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppDimensions.space2),
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: tokens.ink,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (subtitle != null && subtitle!.isNotEmpty) ...[
-                  const SizedBox(height: AppDimensions.spaceHalf),
-                  Text(
-                    subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.labelSmall?.copyWith(
-                      color: tokens.muted,
-                      fontSize: AppDimensions.fsXs,
+                          if (stock != null)
+                            Positioned(
+                              right: AppDimensions.space2,
+                              top: AppDimensions.space2,
+                              child: Pill(
+                                label: outOfStock ? 'หมด' : 'เหลือ $stock',
+                                tone: outOfStock
+                                    ? PillTone.red
+                                    : PillTone.neutral,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-                const SizedBox(height: AppDimensions.space1_5),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: AppDimensions.btnSmH,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Padding(
+                      padding: const EdgeInsets.all(AppDimensions.space3),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: detailChildren,
+                      ),
+                    ),
+                  ],
+                )
+              : Padding(
+                  padding: const EdgeInsets.all(AppDimensions.space3),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (showCategoryPill &&
-                          trailingFooter == null &&
-                          category != null &&
-                          category!.isNotEmpty)
-                        Flexible(
-                          child: Pill(label: category, tone: PillTone.orange),
+                      Container(
+                        height: boxHeight,
+                        decoration: BoxDecoration(
+                          color: tokens.surface2,
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.radiusSm,
+                          ),
                         ),
-                      Text(
-                        baht(price),
-                        style: textTheme.titleLarge?.copyWith(
-                          color: selected ? tokens.primary : tokens.ink,
-                          fontWeight: FontWeight.w700,
+                        child: Stack(
+                          children: [
+                            Center(
+                              child: iconData != null
+                                  ? Icon(
+                                      iconData,
+                                      size: AppDimensions.icon2xl,
+                                      color: selected
+                                          ? tokens.primary
+                                          : tokens.muted,
+                                    )
+                                  : AppIcon(
+                                      resolvedIcon,
+                                      size: AppDimensions.icon2xl,
+                                      color: selected
+                                          ? tokens.primary
+                                          : tokens.muted,
+                                    ),
+                            ),
+                            if (stock != null)
+                              Positioned(
+                                right: AppDimensions.space2,
+                                top: AppDimensions.space2,
+                                child: Pill(
+                                  label: outOfStock ? 'หมด' : 'เหลือ $stock',
+                                  tone: outOfStock
+                                      ? PillTone.red
+                                      : PillTone.neutral,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      ?trailingFooter,
+                      const SizedBox(height: AppDimensions.space2),
+                      ...detailChildren,
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
         ),
       ),
     );

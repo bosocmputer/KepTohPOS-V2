@@ -192,17 +192,13 @@ class SupabaseStateLoader {
       results[0].map(bankFromRow).toList(),
     ).copyWith(vatRegistered: org['vat_registered'] as bool);
     final tablesList = results[5].map(tableFromRow).toList();
-    final qrData = shopConfig.businessType == BusinessType.buffetQr
-        ? await _loadQrData(
-            sessions: results[13],
-            tables: tablesList,
-            openSessionIds: open.sessions.values.toSet(),
-          )
-        : (
-            menuItems: const <QrMenuItem>[],
-            orders: const <QrOrderRecord>[],
-            serviceRequests: const <QrServiceRequestRecord>[],
-          );
+    final qrData = await _loadQrData(
+      sessions: results[13],
+      tables: tablesList,
+      openSessionIds: open.sessions.values.toSet(),
+      includeOrdersAndRequests:
+          shopConfig.businessType == BusinessType.buffetQr,
+    );
 
     final state = PosState(
       startDate: startDate,
@@ -331,7 +327,30 @@ class SupabaseStateLoader {
     required List<Row> sessions,
     required List<DiningTable> tables,
     required Set<String> openSessionIds,
+    required bool includeOrdersAndRequests,
   }) async {
+    final menuQuery = _client
+        .from('qr_menu_items')
+        .select(
+          'id, category, name, description, price_extra, package_ids, '
+          'max_per_round, available, is_sample, sort_order, image_url',
+        )
+        .eq('shop_id', _shopId)
+        .order('sort_order', ascending: true)
+        .order('name', ascending: true);
+
+    if (!includeOrdersAndRequests) {
+      final menuRows = await menuQuery;
+      return (
+        menuItems: (menuRows as List<dynamic>)
+            .cast<Row>()
+            .map(QrMenuItem.fromJson)
+            .toList(),
+        orders: const <QrOrderRecord>[],
+        serviceRequests: const <QrServiceRequestRecord>[],
+      );
+    }
+
     final tableNameById = <String, String>{
       for (final t in tables) t.id: t.name,
     };
@@ -341,15 +360,7 @@ class SupabaseStateLoader {
     };
 
     final fetched = await Future.wait<List<Row>>(<Future<List<Row>>>[
-      _client
-          .from('qr_menu_items')
-          .select(
-            'id, category, name, description, price_extra, package_ids, '
-            'max_per_round, available, is_sample, sort_order, image_url',
-          )
-          .eq('shop_id', _shopId)
-          .order('sort_order', ascending: true)
-          .order('name', ascending: true),
+      menuQuery,
       _client
           .from('qr_orders')
           .select(

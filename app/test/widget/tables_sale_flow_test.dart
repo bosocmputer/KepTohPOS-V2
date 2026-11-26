@@ -1,5 +1,8 @@
 import 'package:app/app.dart';
 import 'package:app/core/data/mock_pos_repository.dart';
+import 'package:app/core/media/menu_item_image.dart';
+import 'package:app/core/utils/formatters.dart';
+import 'package:app/core/widgets/widgets.dart';
 import 'package:app/domain/domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -410,6 +413,151 @@ void main() {
       expect(
         find.byKey(const ValueKey('order-panel-pos-slip-btn')),
         findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'SaleOrderPanel renders QR price_extra > 0 lines matching total and '
+    'SaleAddonsGrid uses imageHeight 116 with image vs 60 without',
+    (tester) async {
+      tester.view.physicalSize = const Size(1366, 1024);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      const png1x1 =
+          'data:image/png;base64,'
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+'
+          'M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
+      final repo = MockPosRepository.createFallback()
+        ..update((s) {
+          s.shop = s.shop.copyWith(businessType: BusinessType.buffetQr);
+          final firstPkg = s.packages.first;
+          s.openTables['t1'] = OpenTableState(
+            openedAt: '2026-11-26T10:00:00Z',
+            packageId: firstPkg.id,
+            sessionId: 'sess-t1',
+            timing: 'after',
+            rounds: <TableRound>[
+              TableRound(
+                id: 'r1',
+                at: '2026-11-26T10:00:00Z',
+                staffId: s.staff.first.id,
+                a: 2,
+                c: 0,
+                f: 0,
+              ),
+            ],
+          );
+          s.qrOrders.add(
+            QrOrderRecord(
+              id: 'qr-ord-1',
+              sessionId: 'sess-t1',
+              tableId: 't1',
+              tableName: 'A1',
+              orderNo: 1,
+              status: 'pending',
+              createdAt: DateTime(2026, 11, 26, 10, 5),
+              updatedAt: DateTime(2026, 11, 26, 10, 5),
+              items: const <QrOrderLine>[
+                QrOrderLine(
+                  id: 'ql-1',
+                  menuItemId: 'qr-bacon',
+                  itemName: 'เบคอนรมควัน',
+                  qty: 1,
+                  priceExtra: 5900,
+                ),
+                QrOrderLine(
+                  id: 'ql-2',
+                  menuItemId: 'qr-pork',
+                  itemName: 'หมูสไลซ์',
+                  qty: 2,
+                ),
+              ],
+            ),
+          );
+          final ad1Idx = s.addons.indexWhere((a) => a.id == 'ad1');
+          if (ad1Idx >= 0) {
+            s.addons[ad1Idx] = s.addons[ad1Idx].copyWith(imageUrl: png1x1);
+          }
+          s.addons.add(
+            AddonItem(
+              id: 'ad-empty-test',
+              name: 'น้ำแข็งเปล่า',
+              category: 'เครื่องดื่ม',
+              price: 500,
+              cost: 100,
+              stock: 50,
+            ),
+          );
+        });
+
+      final expectedOrder = orderOf(
+        repo.state,
+        repo.state.packages.first,
+        TableTotals(a: 2),
+        extraLines: qrExtraLinesForOpenTable(
+          repo.state,
+          repo.state.openTables['t1']!,
+          tableId: 't1',
+        ),
+      );
+      final expectedTotalTxt = bahtSmart(expectedOrder.total);
+
+      await tester.pumpWidget(KepTohApp(repository: repo));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('table-card-t1')));
+      await tester.pumpAndSettle();
+
+      // 1. SaleOrderPanel renders QR extra line matching total
+      final orderPanel = find.byKey(const ValueKey('sale-order-panel'));
+      expect(
+        find.descendant(
+          of: orderPanel,
+          matching: find.text('สั่งเพิ่มผ่าน QR · คิดราคาเพิ่ม'),
+        ),
+        findsOneWidget,
+      );
+      final baconRow = find.byKey(const ValueKey('qr-extra-line-qr-bacon'));
+      expect(
+        find.descendant(of: orderPanel, matching: baconRow),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: baconRow, matching: find.text('เบคอนรมควัน × 1')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: baconRow, matching: find.text('฿59')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('qr-extra-line-qr-pork')), findsNothing);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('sale-total-amount')))
+            .data,
+        expectedTotalTxt,
+      );
+
+      // 2. SaleAddonsGrid uses imageHeight 116 with imageUrl, 60 without
+      final ad1Card = find.byKey(const ValueKey('addon-card-ad1'));
+      expect(ad1Card, findsOneWidget);
+      expect(tester.widget<ProductCard>(ad1Card).imageHeight, 116);
+      final ad1Img = find.descendant(
+        of: ad1Card,
+        matching: find.byType(MenuItemImage),
+      );
+      expect(ad1Img, findsOneWidget);
+      expect(tester.widget<MenuItemImage>(ad1Img).height, 116);
+
+      final emptyCard = find.byKey(const ValueKey('addon-card-ad-empty-test'));
+      expect(emptyCard, findsOneWidget);
+      expect(tester.widget<ProductCard>(emptyCard).imageHeight, 60);
+      expect(
+        find.descendant(of: emptyCard, matching: find.byType(MenuItemImage)),
+        findsNothing,
       );
     },
   );

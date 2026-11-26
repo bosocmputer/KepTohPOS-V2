@@ -136,7 +136,7 @@ class SaleAddonsGrid extends StatelessWidget {
                   imageUrl: x.imageUrl,
                   iconData: menuCategoryIcon(x.category, x.name),
                   showCategoryPill: false,
-                  imageHeight: 60,
+                  imageHeight: x.imageUrl.trim().isNotEmpty ? 116 : 60,
                   price: x.price,
                   stock: x.stock,
                   selected: (state.ad[x.id] ?? 0) > 0,

@@ -1,0 +1,204 @@
+-- Deduplicate business template seeding across repeated calls / mode switches
+-- and add realistic price_extra values to premium buffet_qr sample items.
+
+create or replace function private.seed_business_template_internal(
+  p_shop_id uuid,
+  p_business_type text
+) returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_addons integer := 0;
+  v_packages integer := 0;
+  v_tables integer := 0;
+  v_qr_menu_items integer := 0;
+  v_drink_modifiers jsonb := '[
+    {
+      "id": "sweetness",
+      "name": "ระดับความหวาน",
+      "required": true,
+      "multi": false,
+      "options": [
+        {"id": "s0", "name": "ไม่หวาน (0%)", "price_delta": 0},
+        {"id": "s25", "name": "หวานน้อยมาก (25%)", "price_delta": 0},
+        {"id": "s50", "name": "หวานน้อย (50%)", "price_delta": 0},
+        {"id": "s75", "name": "หวานกลาง (75%)", "price_delta": 0},
+        {"id": "s100", "name": "หวานปกติ (100%)", "price_delta": 0}
+      ]
+    },
+    {
+      "id": "serve_type",
+      "name": "ประเภท",
+      "required": true,
+      "multi": false,
+      "options": [
+        {"id": "hot", "name": "ร้อน", "price_delta": 0},
+        {"id": "iced", "name": "เย็น", "price_delta": 0},
+        {"id": "blended", "name": "ปั่น", "price_delta": 500}
+      ]
+    },
+    {
+      "id": "toppings",
+      "name": "ท็อปปิ้ง",
+      "required": false,
+      "multi": true,
+      "options": [
+        {"id": "boba", "name": "ไข่มุก", "price_delta": 500},
+        {"id": "jelly", "name": "เจลลี่", "price_delta": 500},
+        {"id": "extra_shot", "name": "เพิ่มช็อต", "price_delta": 1000}
+      ]
+    }
+  ]'::jsonb;
+begin
+  if p_business_type is null or p_business_type not in ('buffet_classic', 'buffet_qr', 'drink_stall', 'general_pos') then
+    raise exception 'invalid business type' using errcode = '22023';
+  end if;
+
+  if p_business_type in ('buffet_classic', 'buffet_qr') then
+    insert into public.dining_tables (shop_id, name, seats, zone, is_sample)
+    select p_shop_id, 'T' || lpad(n::text, 2, '0'), 4, 'โซนหลัก', true
+    from generate_series(1, 8) n
+    where not exists (
+      select 1 from public.dining_tables existing
+      where existing.shop_id = p_shop_id
+        and lower(trim(existing.name)) = lower(trim('T' || lpad(n::text, 2, '0')))
+    );
+    get diagnostics v_tables = row_count;
+
+    insert into public.packages (shop_id, name, adult_price, child_price, time_limit_min, is_sample)
+    select p_shop_id, v.name, v.adult_price, v.child_price, v.time_limit_min, true
+    from (
+      values
+        ('บุฟเฟต์ 199฿', 19900, 9900, 90),
+        ('บุฟเฟต์พรีเมียม 299฿', 29900, 14900, 120)
+    ) as v(name, adult_price, child_price, time_limit_min)
+    where not exists (
+      select 1 from public.packages existing
+      where existing.shop_id = p_shop_id
+        and lower(trim(existing.name)) = lower(trim(v.name))
+    );
+    get diagnostics v_packages = row_count;
+
+    insert into public.addons (shop_id, name, category, price, cost, stock, is_sample, image_url)
+    select p_shop_id, v.name, v.category, v.price, v.cost, v.stock, true, v.image_url
+    from (
+      values
+        ('น้ำแข็ง', 'เครื่องดื่ม', 2000, 500, 50, '/images/templates/ice-bucket.webp'),
+        ('น้ำเปล่า', 'เครื่องดื่ม', 1500, 500, 48, '/images/templates/drinking-water.webp'),
+        ('น้ำอัดลม', 'เครื่องดื่ม', 2500, 1200, 48, '/images/templates/soft-drink.webp')
+    ) as v(name, category, price, cost, stock, image_url)
+    where not exists (
+      select 1 from public.addons existing
+      where existing.shop_id = p_shop_id
+        and lower(trim(existing.name)) = lower(trim(v.name))
+    );
+    get diagnostics v_addons = row_count;
+
+    if p_business_type = 'buffet_qr' then
+      insert into public.qr_menu_items (
+        shop_id, category, name, description, price_extra, package_ids, max_per_round, available, is_sample, sort_order, image_url
+      )
+      select
+        p_shop_id, v.category, v.name, '', v.price_extra, '{}', 5, true, true, v.sort_order, v.image_url
+      from (
+        values
+          ('เนื้อหมู', 'สามชั้นสไลด์', 0, 1, '/images/templates/pork-belly-slice.webp'),
+          ('เนื้อหมู', 'สันคอหมูสไลด์', 0, 2, '/images/templates/pork-neck-slice.webp'),
+          ('เนื้อหมู', 'เบคอนรมควัน', 5900, 3, '/images/templates/smoked-bacon.webp'),
+          ('เนื้อวัว', 'เนื้อริบอายสไลด์', 7900, 4, '/images/templates/ribeye-beef-slice.webp'),
+          ('ซีฟู้ด', 'กุ้งสด', 0, 5, '/images/templates/fresh-shrimp.webp'),
+          ('ซีฟู้ด', 'ปลาหมึกสด', 0, 6, '/images/templates/fresh-squid.webp'),
+          ('ลูกชิ้น', 'ลูกชิ้นรวมมิตร', 0, 7, '/images/templates/mixed-meatballs.webp'),
+          ('ลูกชิ้น', 'เต้าหู้ชีส', 0, 8, '/images/templates/cheese-tofu.webp'),
+          ('ผักและเส้น', 'ผักรวม', 0, 9, '/images/templates/mixed-veggies.webp'),
+          ('ผักและเส้น', 'วุ้นเส้น', 0, 10, '/images/templates/glass-noodles.webp'),
+          ('ผักและเส้น', 'เห็ดเข็มทอง', 0, 11, '/images/templates/enoki-mushroom.webp'),
+          ('น้ำจิ้ม', 'น้ำจิ้มสุกี้/ซีฟู้ด', 0, 12, '/images/templates/suki-seafood-sauce.webp')
+      ) as v(category, name, price_extra, sort_order, image_url)
+      where not exists (
+        select 1 from public.qr_menu_items existing
+        where existing.shop_id = p_shop_id
+          and lower(trim(existing.name)) = lower(trim(v.name))
+      );
+      get diagnostics v_qr_menu_items = row_count;
+    end if;
+
+  elsif p_business_type = 'drink_stall' then
+    insert into public.categories (shop_id, kind, name, sort_order)
+    values
+      (p_shop_id, 'addon', 'ชา', 1),
+      (p_shop_id, 'addon', 'กาแฟ', 2),
+      (p_shop_id, 'addon', 'นม/โกโก้', 3),
+      (p_shop_id, 'addon', 'โซดา', 4)
+    on conflict (shop_id, kind, name) do nothing;
+
+    insert into public.addons (shop_id, name, category, price, cost, stock, is_sample, modifier_groups, image_url)
+    select p_shop_id, v.name, v.category, v.price, v.cost, v.stock, true, v_drink_modifiers, v.image_url
+    from (
+      values
+        ('ชาไทย', 'ชา', 4500, 1500, 50, '/images/templates/thai-tea.webp'),
+        ('ชาเขียว', 'ชา', 4500, 1500, 50, '/images/templates/green-tea.webp'),
+        ('อเมริกาโน่', 'กาแฟ', 5000, 1600, 50, '/images/templates/americano.webp'),
+        ('โกโก้', 'นม/โกโก้', 4500, 1600, 50, '/images/templates/cocoa.webp'),
+        ('นมสด', 'นม/โกโก้', 4000, 1400, 50, '/images/templates/fresh-milk.webp'),
+        ('นมชมพู', 'นม/โกโก้', 4000, 1300, 50, '/images/templates/pink-milk.webp'),
+        ('ชามะนาว', 'ชา', 4500, 1400, 50, '/images/templates/lemon-tea.webp'),
+        ('น้ำแดงโซดา', 'โซดา', 4000, 1200, 50, '/images/templates/red-soda.webp')
+    ) as v(name, category, price, cost, stock, image_url)
+    where not exists (
+      select 1 from public.addons existing
+      where existing.shop_id = p_shop_id
+        and lower(trim(existing.name)) = lower(trim(v.name))
+    );
+    get diagnostics v_addons = row_count;
+
+  elsif p_business_type = 'general_pos' then
+    insert into public.categories (shop_id, kind, name, sort_order)
+    values
+      (p_shop_id, 'addon', 'อาหารจานเดียว', 1),
+      (p_shop_id, 'addon', 'เครื่องดื่ม', 2),
+      (p_shop_id, 'addon', 'ขนม', 3)
+    on conflict (shop_id, kind, name) do nothing;
+
+    insert into public.addons (shop_id, name, category, price, cost, stock, is_sample, image_url)
+    select p_shop_id, v.name, v.category, v.price, v.cost, v.stock, true, v.image_url
+    from (
+      values
+        ('ข้าวกะเพราหมูสับ', 'อาหารจานเดียว', 6000, 2500, 30, '/images/templates/kaprao-pork.webp'),
+        ('ข้าวผัดหมู', 'อาหารจานเดียว', 6000, 2400, 30, '/images/templates/fried-rice-pork.webp'),
+        ('ข้าวไข่เจียวหมูสับ', 'อาหารจานเดียว', 5000, 1800, 30, '/images/templates/omelette-rice.webp'),
+        ('น้ำเปล่า', 'เครื่องดื่ม', 1500, 500, 48, '/images/templates/drinking-water.webp'),
+        ('ชาเย็น', 'เครื่องดื่ม', 3500, 1200, 30, '/images/templates/thai-tea.webp'),
+        ('กาแฟเย็น', 'เครื่องดื่ม', 4500, 1500, 30, '/images/templates/iced-coffee.webp'),
+        ('ขนมปังปิ้งเนยนม', 'ขนม', 3500, 1200, 25, '/images/templates/butter-milk-toast.webp'),
+        ('บราวนี่', 'ขนม', 4500, 1800, 20, '/images/templates/brownie.webp')
+    ) as v(name, category, price, cost, stock, image_url)
+    where not exists (
+      select 1 from public.addons existing
+      where existing.shop_id = p_shop_id
+        and lower(trim(existing.name)) = lower(trim(v.name))
+    );
+    get diagnostics v_addons = row_count;
+  end if;
+
+  return jsonb_build_object(
+    'addons', v_addons,
+    'packages', v_packages,
+    'tables', v_tables,
+    'qr_menu_items', v_qr_menu_items
+  );
+end;
+$$;
+
+revoke all on function private.seed_business_template_internal(uuid, text) from public, anon, authenticated;
+
+update public.qr_menu_items
+set price_extra = case name
+  when 'เบคอนรมควัน' then 5900
+  when 'เนื้อริบอายสไลด์' then 7900
+  else price_extra
+end
+where is_sample = true
+  and price_extra = 0
+  and name in ('เบคอนรมควัน', 'เนื้อริบอายสไลด์');
