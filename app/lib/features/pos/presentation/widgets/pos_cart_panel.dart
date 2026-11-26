@@ -265,7 +265,7 @@ class _CartLineTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final tt = Theme.of(context).textTheme;
-    final modSummary = item.modifiers.map((m) => m.optionName).join(', ');
+    final modSummary = formatModifierSummary(item.modifiers);
 
     return Container(
       key: ValueKey('pos-cart-item-$index'),

@@ -270,3 +270,10 @@ List<String> validateModifierSelection(
   }
   return missing;
 }
+
+/// Formats selected modifiers into a single comma-separated summary line
+/// (e.g. `'หวานน้อย (50%), ปั่น, ไข่มุก'`), omitting blank option names.
+String formatModifierSummary(List<SelectedModifier> modifiers) => modifiers
+    .map((m) => m.optionName.trim())
+    .where((name) => name.isNotEmpty)
+    .join(', ');

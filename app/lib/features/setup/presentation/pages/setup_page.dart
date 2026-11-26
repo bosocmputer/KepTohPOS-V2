@@ -211,8 +211,9 @@ class _SetupPageState extends State<SetupPage> {
     builder: (context, state) {
       final cubit = context.read<SetupCubit>();
       final s = state.posState;
+      final effectiveTab = normalizeSetupTab(state.activeTab, s.shop);
 
-      final detail = switch (state.activeTab) {
+      final detail = switch (effectiveTab) {
         'shop' => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

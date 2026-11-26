@@ -138,13 +138,18 @@ class _SetupCrudEditorModalState extends State<SetupCrudEditorModal> {
     }
 
     final t = context.tokens;
+    final profile = ShopModeProfile.fromShop(widget.cubit.state.posState.shop);
     final isPkg = widget.section == 'packages';
     final title = isPkg
         ? '${_isEdit ? "แก้ไข" : "เพิ่ม"}แพ็กเกจบุฟเฟต์'
-        : '${_isEdit ? "แก้ไข" : "เพิ่ม"}สินค้าขายเสริม';
+        : profile.useBuffetPackages
+        ? '${_isEdit ? "แก้ไข" : "เพิ่ม"}สินค้าขายเสริม'
+        : '${_isEdit ? "แก้ไข" : "เพิ่ม"}เมนู / สินค้า';
     final sub = isPkg
         ? 'กำหนดราคาผู้ใหญ่ ราคาเด็ก และเวลาจำกัดสำหรับการเปิดโต๊ะ'
-        : 'กำหนดราคาขาย ต้นทุนต่อหน่วย และสต็อกเริ่มต้นของสินค้าเสริม';
+        : profile.useBuffetPackages
+        ? 'กำหนดราคาขาย ต้นทุนต่อหน่วย และสต็อกเริ่มต้นของสินค้าเสริม'
+        : 'กำหนดราคาขาย ต้นทุนต่อหน่วย และสต็อกเริ่มต้นของเมนู/สินค้า';
 
     return Modal(
       title: title,

@@ -21,20 +21,12 @@ class SetupCubit extends Cubit<SetupState> {
        super(
          SetupState(
            posState: repository.state,
-           activeTab:
-               initialTab == 'qrMenu' &&
-                   repository.state.shop.businessType != BusinessType.buffetQr
-               ? 'shop'
-               : initialTab,
+           activeTab: normalizeSetupTab(initialTab, repository.state.shop),
          ),
        ) {
     _sub = _repository.stream.listen((s) {
       if (!isClosed) {
-        final nextTab =
-            state.activeTab == 'qrMenu' &&
-                s.shop.businessType != BusinessType.buffetQr
-            ? 'shop'
-            : state.activeTab;
+        final nextTab = normalizeSetupTab(state.activeTab, s.shop);
         emit(state.copyWith(posState: s, activeTab: nextTab));
       }
     });
@@ -52,10 +44,11 @@ class SetupCubit extends Cubit<SetupState> {
 
   /// Switches the active setup navigation section.
   void setTab(String tab) {
-    if (tab.isEmpty || tab == state.activeTab) return;
+    final nextTab = normalizeSetupTab(tab, state.posState.shop);
+    if (nextTab.isEmpty || nextTab == state.activeTab) return;
     emit(
       state.copyWith(
-        activeTab: tab,
+        activeTab: nextTab,
         searchQuery: '',
         errorMessage: '',
         guardModalMessage: '',
@@ -137,11 +130,7 @@ class SetupCubit extends Cubit<SetupState> {
       }
       if (!isClosed) {
         final nextPos = _repository.state;
-        final nextTab =
-            state.activeTab == 'qrMenu' &&
-                nextPos.shop.businessType != BusinessType.buffetQr
-            ? 'shop'
-            : state.activeTab;
+        final nextTab = normalizeSetupTab(state.activeTab, nextPos.shop);
         emit(
           state.copyWith(
             posState: nextPos,

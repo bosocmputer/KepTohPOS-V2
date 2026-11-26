@@ -12,6 +12,7 @@ export 'package:app/domain/ledger_models.dart';
 LedgerResult computeLedger(PosState s, {String? today}) {
   final tk = today ?? businessDayKey(DateTime.now(), s.shop.dayCutoffMinutes);
   final sh = s.shop;
+  final isBuffet = ShopModeProfile.fromShop(sh).useBuffetPackages;
   final w = sh.childHeadWeight;
   final activeFixedSum = s.fixedCosts
       .where((x) => x.active)
@@ -67,7 +68,6 @@ LedgerResult computeLedger(PosState s, {String? today}) {
     final fixedPerDay = fixedPerDayFor(d);
     final cnt = s.counts[k];
     final purch = purchBy[k] ?? const <PurchaseRecord>[];
-    final closed = cnt != null;
 
     final rolled = s.rawFrom != null && k.compareTo(s.rawFrom!) < 0;
     final tot = rolled ? s.dailyTotals[k] : null;
@@ -113,6 +113,17 @@ LedgerResult computeLedger(PosState s, {String? today}) {
       addonNet = tot.addonNet;
       addonCost = tot.addonCost ?? 0;
     }
+
+    final expenses = (expBy[k] ?? const <ExpenseRecord>[]).fold<double>(
+      0,
+      (acc, e) => acc + e.amount,
+    );
+    final closed = s.ingredients.isEmpty
+        ? (cnt != null ||
+              billCount > 0 ||
+              expenses > 0 ||
+              (!isBuffet && k.compareTo(tk) < 0))
+        : cnt != null;
 
     final headsW = a + c * w;
     final rows = <IngredientDayRow>[];
@@ -217,10 +228,6 @@ LedgerResult computeLedger(PosState s, {String? today}) {
       );
     }
 
-    final expenses = (expBy[k] ?? const <ExpenseRecord>[]).fold<double>(
-      0,
-      (acc, e) => acc + e.amount,
-    );
     final fixed = billCount > 0 ? fixedPerDay : 0.0;
     final profit = closed ? net - ingCost - addonCost : null;
     final day = LedgerDaySummary(

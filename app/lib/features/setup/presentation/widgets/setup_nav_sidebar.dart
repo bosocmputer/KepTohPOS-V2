@@ -78,14 +78,15 @@ class SetupNavSidebar extends StatelessWidget {
   final bool showDemoTab;
 
   List<SetupTabSpec> _byGroup(String g) {
-    final isBuffetQr =
-        state.posState.shop.businessType == BusinessType.buffetQr;
+    final profile = ShopModeProfile.fromShop(state.posState.shop);
     return kSetupTabs
         .where(
           (x) =>
               x.group == g &&
               (showDemoTab || x.id != 'demo') &&
-              (isBuffetQr || x.id != 'qrMenu'),
+              (profile.useBuffetPackages || x.id != 'packages') &&
+              (profile.useQrSelfOrder || x.id != 'qrMenu') &&
+              (profile.useTables || x.id != 'tables'),
         )
         .toList();
   }
@@ -224,7 +225,15 @@ class SetupNavSidebar extends StatelessWidget {
   Widget _buildNavItem(BuildContext context, SetupTabSpec item) {
     final t = context.tokens;
     final tt = Theme.of(context).textTheme;
-    final active = state.activeTab == item.id;
+    final profile = ShopModeProfile.fromShop(state.posState.shop);
+    final effectiveTab = normalizeSetupTab(
+      state.activeTab,
+      state.posState.shop,
+    );
+    final active = effectiveTab == item.id;
+    final label = item.id == 'addons' && !profile.useBuffetPackages
+        ? 'เมนู / สินค้า'
+        : item.label;
     final count = state.itemCountOf(item.id);
     final rad = BorderRadius.circular(AppDimensions.radiusSm);
 
@@ -255,7 +264,7 @@ class SetupNavSidebar extends StatelessWidget {
                 ),
                 const SizedBox(width: 5),
                 Text(
-                  item.label,
+                  label,
                   style: tt.bodySmall?.copyWith(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,

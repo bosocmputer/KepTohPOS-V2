@@ -13,11 +13,15 @@ class DashboardHeroSection extends StatelessWidget {
   const new({
     required this.summary,
     super.key,
+    this.useBuffetPackages = true,
+    this.hasIngredients = true,
     this.onGoStockCount,
     this.onGoSetupCosting,
   });
 
   final DashboardSummary summary;
+  final bool useBuffetPackages;
+  final bool hasIngredients;
   final VoidCallback? onGoStockCount;
   final VoidCallback? onGoSetupCosting;
 
@@ -71,10 +75,19 @@ class DashboardHeroSection extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${summary.fieldName} · ขาย ${baht(last.net)} − '
-                        'วัตถุดิบ ${baht(last.ingCost)} − '
-                        'เครื่องดื่ม ${baht(last.addonCost)}'
-                        '$spendPart$estPart',
+                        useBuffetPackages
+                            ? '${summary.fieldName} · ขาย ${baht(last.net)} − '
+                                  'วัตถุดิบ ${baht(last.ingCost)} − '
+                                  'เครื่องดื่ม ${baht(last.addonCost)}'
+                                  '$spendPart$estPart'
+                            : !hasIngredients
+                            ? '${summary.fieldName} · ขาย ${baht(last.net)} − '
+                                  'ต้นทุนสินค้า ${baht(last.addonCost)}'
+                                  '$spendPart$estPart'
+                            : '${summary.fieldName} · ขาย ${baht(last.net)} − '
+                                  'วัตถุดิบ ${baht(last.ingCost)} − '
+                                  'ต้นทุนสินค้า ${baht(last.addonCost)}'
+                                  '$spendPart$estPart',
                         style: tt.bodySmall?.copyWith(color: t.muted),
                       ),
                     ],
@@ -86,7 +99,7 @@ class DashboardHeroSection extends StatelessWidget {
           ),
           const SizedBox(height: 16),
         ],
-        if (summary.todayOpen) ...[
+        if (summary.todayOpen && hasIngredients) ...[
           Container(
             key: const ValueKey('dashboard-today-open-banner'),
             decoration: BoxDecoration(
@@ -134,9 +147,16 @@ class DashboardHeroSection extends StatelessWidget {
 /// Two-column breakdown section (`ต้นทุนวัตถุดิบแยกรายการ` and
 /// `ขายเสริม · เครื่องดื่ม`) in `DashboardView` (`prototype/index.html:1570-1579`).
 class DashboardBreakdownGrid extends StatelessWidget {
-  const new({required this.summary, super.key});
+  const new({
+    required this.summary,
+    this.useBuffetPackages = true,
+    this.hasIngredients = true,
+    super.key,
+  });
 
   final DashboardSummary summary;
+  final bool useBuffetPackages;
+  final bool hasIngredients;
 
   Widget _card(
     BuildContext ctx,
@@ -247,11 +267,17 @@ class DashboardBreakdownGrid extends StatelessWidget {
     final gpText = TextStyle(color: t.successInk, fontWeight: FontWeight.w600);
     return _card(
       context,
-      'ขายเสริม · เครื่องดื่ม',
+      useBuffetPackages
+          ? 'ขายเสริม · เครื่องดื่ม'
+          : 'ยอดขายแยกตามเมนู / สินค้า',
       PosDataTable<AddonSalesSummaryRow>(
-        label: 'ขายเสริม',
+        label: useBuffetPackages ? 'ขายเสริม' : 'ยอดขายแยกตามเมนู / สินค้า',
         rows: summary.addonSales,
-        empty: const Empty(title: 'ยังไม่มีการขายเสริม'),
+        empty: Empty(
+          title: useBuffetPackages
+              ? 'ยังไม่มีการขายเสริม'
+              : 'ยังไม่มียอดขายสินค้า',
+        ),
         columns: [
           _col(
             'name',
@@ -278,8 +304,11 @@ class DashboardBreakdownGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ing = _buildIngShareCard(context);
     final add = _buildAddonSalesCard(context);
+    if (!useBuffetPackages && !hasIngredients) {
+      return add;
+    }
+    final ing = _buildIngShareCard(context);
     return LayoutBuilder(
       builder: (_, c) => c.maxWidth >= 720
           ? Row(

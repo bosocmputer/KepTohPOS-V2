@@ -24,6 +24,7 @@ class PosSuccessModal extends StatelessWidget {
     final t = context.tokens;
     final tt = Theme.of(context).textTheme;
     final isCash = bill.methodType == 'cash';
+    final profile = ShopModeProfile.fromShop(shop);
 
     return Modal(
       key: const ValueKey('pos-success-modal'),
@@ -37,13 +38,14 @@ class PosSuccessModal extends StatelessWidget {
           label: 'พิมพ์ใบเสร็จ',
           onPressed: () => printBillWithHub(context, shop: shop, bill: bill),
         ),
-        Btn(
-          key: const ValueKey('pos-print-queue-btn'),
-          icon: 'receipt',
-          label: 'พิมพ์ใบคิวชง',
-          onPressed: () =>
-              printQueueTicketWithHub(context, shop: shop, bill: bill),
-        ),
+        if (profile.useQueueNumber)
+          Btn(
+            key: const ValueKey('pos-print-queue-btn'),
+            icon: 'receipt',
+            label: 'พิมพ์ใบคิวชง',
+            onPressed: () =>
+                printQueueTicketWithHub(context, shop: shop, bill: bill),
+          ),
         Btn(
           key: const ValueKey('pos-next-bill-btn'),
           kind: BtnKind.primary,
@@ -141,47 +143,60 @@ class PosSuccessModal extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppDimensions.space2),
-          for (final l in bill.lines)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppDimensions.space2),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${l.qty}x ${l.name}',
-                          style: tt.bodyMedium?.copyWith(
-                            color: t.ink,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        bahtSmart(l.qty * l.price),
-                        style: tt.bodyMedium?.copyWith(
-                          color: t.ink,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
-                      ),
-                    ],
+          for (final l in bill.lines) _SuccessLineTile(line: l),
+        ],
+      ),
+    );
+  }
+}
+
+class _SuccessLineTile extends StatelessWidget {
+  const new({required this.line});
+
+  final OrderLineItem line;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    final modSummary = formatModifierSummary(line.modifiers);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppDimensions.space2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${line.qty}x ${line.name}',
+                  style: tt.bodyMedium?.copyWith(
+                    color: t.ink,
+                    fontWeight: FontWeight.w600,
                   ),
-                  if (l.modifiers.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        left: AppDimensions.space3,
-                        top: AppDimensions.spaceHalf,
-                      ),
-                      child: Text(
-                        l.modifiers.map((m) => m.optionName).join(', '),
-                        style: tt.bodySmall?.copyWith(color: t.muted),
-                      ),
-                    ),
-                ],
+                ),
+              ),
+              Text(
+                bahtSmart(line.qty * line.price),
+                style: tt.bodyMedium?.copyWith(
+                  color: t.ink,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (modSummary.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(
+                left: AppDimensions.space3,
+                top: AppDimensions.spaceHalf,
+              ),
+              child: Text(
+                modSummary,
+                style: tt.bodySmall?.copyWith(color: t.muted),
               ),
             ),
         ],

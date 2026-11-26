@@ -54,6 +54,15 @@ class ReceiptCard extends StatelessWidget {
     final eatTxt = hasLim
         ? 'ทานได้ถึงเวลา ${thTime(bill.eatUntil!)} น. (จำกัด $limTxt)'
         : 'ไม่จำกัดเวลา';
+    final profile = ShopModeProfile.fromShop(shop);
+    final isBuffet = profile.useBuffetPackages;
+    final headerRight = isBuffet
+        ? 'โต๊ะ ${bill.tableName}'
+        : bill.queueNo != null
+        ? 'คิว #${padInt(bill.queueNo!)}'
+        : (profile.useTables && bill.tableId != '-' && bill.tableName.isNotEmpty
+              ? 'โต๊ะ ${bill.tableName}'
+              : '');
 
     return Container(
       key: const ValueKey('receipt-card'),
@@ -119,10 +128,17 @@ class ReceiptCard extends StatelessWidget {
           ),
           const SizedBox(height: AppDimensions.space1_5),
           if (bill.isFullInvoice) ReceiptBuyerBlock(bill: bill),
-          _row(t, tt, 'เลขที่ ${bill.no}', 'โต๊ะ ${bill.tableName}'),
+          _row(
+            t,
+            tt,
+            'เลขที่ ${bill.no}',
+            headerRight,
+            !isBuffet && bill.queueNo != null,
+          ),
           _row(t, tt, dtTxt, 'แคชเชียร์: ${bill.staffName}'),
-          Text(hTxt, style: tt.labelSmall?.copyWith(color: t.muted)),
-          if (shop.useTimer)
+          if (isBuffet)
+            Text(hTxt, style: tt.labelSmall?.copyWith(color: t.muted)),
+          if (isBuffet && shop.useTimer)
             Text(
               key: const ValueKey('receipt-eat-until'),
               eatTxt,
@@ -132,10 +148,11 @@ class ReceiptCard extends StatelessWidget {
               ),
             ),
           div,
-          for (final l in bill.lines)
-            _row(t, tt, '${l.name} × ${l.qty}', baht(l.qty * l.price), true),
+          for (final l in bill.lines) _buildLineItem(t, tt, l),
           div,
           _row(t, tt, 'ยอดรวม', bahtSmart(bill.subtotal)),
+          if (bill.discount > 0)
+            _row(t, tt, 'ส่วนลด', '-${bahtSmart(bill.discount)}'),
           if (bill.service > 0)
             _row(
               t,
@@ -206,6 +223,29 @@ class ReceiptCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildLineItem(AppTokens t, TextTheme tt, OrderLineItem l) {
+    final modSummary = formatModifierSummary(l.modifiers);
+    if (modSummary.isEmpty) {
+      return _row(t, tt, '${l.name} × ${l.qty}', baht(l.qty * l.price), true);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _row(t, tt, '${l.name} × ${l.qty}', baht(l.qty * l.price), true),
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppDimensions.space3,
+            bottom: AppDimensions.space1,
+          ),
+          child: Text(
+            modSummary,
+            style: tt.labelSmall?.copyWith(color: t.muted),
+          ),
+        ),
+      ],
     );
   }
 

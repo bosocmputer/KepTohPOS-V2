@@ -1,0 +1,421 @@
+import 'package:app/app.dart';
+import 'package:app/core/data/mock_pos_repository.dart';
+import 'package:app/core/theme/app_theme.dart';
+import 'package:app/domain/domain.dart';
+import 'package:app/features/pos/presentation/widgets/pos_success_modal.dart';
+import 'package:app/features/sale/presentation/widgets/receipt_card.dart';
+import 'package:app/features/setup/presentation/pages/setup_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+PosState _buildNonBuffetState({
+  required BusinessType businessType,
+  required DateTime now,
+  bool generalPosUseTables = false,
+  bool withSale = true,
+}) {
+  final dayKey = dkey(now);
+  final state = PosState(
+    startDate: dayKey,
+    shop: ShopConfig(
+      name: businessType == BusinessType.drinkStall
+          ? 'ร้านชานมหน้าปากซอย'
+          : 'ร้านตามสั่งคุณยาย',
+      businessType: businessType,
+      generalPosUseTables: generalPosUseTables,
+    ),
+    packages: const <PackageItem>[],
+    addons: <AddonItem>[
+      AddonItem(
+        id: 'ad-tea',
+        name: 'ชาไทย',
+        category: 'ชา',
+        price: 4500,
+        cost: 1500,
+        stock: 30,
+      ),
+    ],
+    suppliers: const <SupplierItem>[],
+    ingredients: const <IngredientItem>[],
+    tables: const <DiningTable>[
+      DiningTable(id: 't1', name: 'T01', seats: 4, zone: 'โซนหลัก'),
+    ],
+    staff: const <StaffMember>[
+      StaffMember(id: 'st1', name: 'เจ้าของ', role: 'owner', pin: '1111'),
+    ],
+    payments: const <PaymentMethod>[
+      PaymentMethod(id: 'pm-cash', name: 'เงินสด', type: 'cash'),
+    ],
+    expenseTypes: const <ExpenseType>[
+      ExpenseType(id: 'et1', name: 'ค่าน้ำแข็ง'),
+    ],
+    fixedCosts: const <FixedCostItem>[
+      FixedCostItem(id: 'fc1', name: 'ค่าเช่า', amount: 300000),
+    ],
+  );
+  openShift(state, staffId: 'st1', floatAmount: 100000, now: now);
+  if (withSale) {
+    sellCounterInState(
+      state,
+      billId: 'b-mode-1',
+      items: const <CounterCartItem>[
+        CounterCartItem(
+          addonId: 'ad-tea',
+          addonName: 'ชาไทย',
+          basePrice: 4500,
+          cost: 1500,
+          qty: 2,
+          modifiers: <SelectedModifier>[
+            SelectedModifier(
+              groupId: 'mg1',
+              groupName: 'ความหวาน',
+              optionId: 'sw50',
+              optionName: 'หวานน้อย (50%)',
+            ),
+            SelectedModifier(
+              groupId: 'mg2',
+              groupName: 'รูปแบบ',
+              optionId: 'blend',
+              optionName: 'ปั่น',
+            ),
+            SelectedModifier(
+              groupId: 'mg3',
+              groupName: 'ท็อปปิ้ง',
+              optionId: 'pearl',
+              optionName: 'ไข่มุก',
+              priceDelta: 1000,
+            ),
+          ],
+        ),
+      ],
+      methodId: 'pm-cash',
+      received: 12000,
+      discount: 1000,
+      at: now,
+    );
+    state.expenses.add(
+      ExpenseRecord(
+        id: 'ex-mode-1',
+        date: dayKey,
+        at: now.toUtc().toIso8601String(),
+        typeId: 'et1',
+        amount: 500,
+      ),
+    );
+  }
+  return state;
+}
+
+Widget _wrap(Widget child) => MaterialApp(
+  theme: AppTheme.build(brightness: Brightness.light),
+  home: Scaffold(body: child),
+);
+
+void main() {
+  final fixedNow = DateTime(2026, 11, 26, 12);
+
+  group('/#/setup mode-aware tabs and labels', () {
+    testWidgets('drink_stall hides packages & tables, renames addons to '
+        '"เมนู / สินค้า", and falls back initialTab=packages to shop', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final repo = MockPosRepository.fromState(
+        _buildNonBuffetState(
+          businessType: BusinessType.drinkStall,
+          now: fixedNow,
+        ),
+        sessionStaffId: 'st1',
+      );
+      await tester.pumpWidget(
+        _wrap(SetupPage(repo: repo, initialTab: 'packages')),
+      );
+      await tester.pumpAndSettle();
+
+      // Hidden buffet/table tabs and fallback to 'shop'
+      expect(find.byKey(const ValueKey('setup-tab-packages')), findsNothing);
+      expect(find.byKey(const ValueKey('setup-tab-tables')), findsNothing);
+      expect(find.byKey(const ValueKey('setup-tab-qrMenu')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('setup-mode-switcher-card')),
+        findsOneWidget,
+      );
+
+      // Renamed addons tab
+      final addonsTab = find.byKey(const ValueKey('setup-tab-addons'));
+      expect(addonsTab, findsOneWidget);
+      expect(
+        find.descendant(of: addonsTab, matching: find.text('เมนู / สินค้า')),
+        findsOneWidget,
+      );
+      expect(find.text('สินค้าขายเสริม'), findsNothing);
+
+      // Open addons tab -> clean copy without buffet wording
+      await tester.tap(addonsTab);
+      await tester.pumpAndSettle();
+      expect(find.text('เมนู / สินค้า'), findsWidgets);
+      expect(find.text('เพิ่มเมนู / สินค้า'), findsOneWidget);
+      expect(find.textContaining('คิดเงินเพิ่มนอกบุฟเฟต์'), findsNothing);
+      expect(find.textContaining('สินค้าขายเสริม'), findsNothing);
+    });
+
+    testWidgets('general_pos hides packages, shows tables only when '
+        'generalPosUseTables=true, and renames addons tab', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final noTablesRepo = MockPosRepository.fromState(
+        _buildNonBuffetState(
+          businessType: BusinessType.generalPos,
+          now: fixedNow,
+        ),
+        sessionStaffId: 'st1',
+      );
+      await tester.pumpWidget(_wrap(SetupPage(repo: noTablesRepo)));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('setup-tab-packages')), findsNothing);
+      expect(find.byKey(const ValueKey('setup-tab-tables')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('setup-tab-addons')),
+          matching: find.text('เมนู / สินค้า'),
+        ),
+        findsOneWidget,
+      );
+
+      final withTablesRepo = MockPosRepository.fromState(
+        _buildNonBuffetState(
+          businessType: BusinessType.generalPos,
+          generalPosUseTables: true,
+          now: fixedNow,
+        ),
+        sessionStaffId: 'st1',
+      );
+      await tester.pumpWidget(
+        _wrap(
+          SetupPage(
+            key: const ValueKey('setup-general-with-tables'),
+            repo: withTablesRepo,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('setup-tab-packages')), findsNothing);
+      expect(find.byKey(const ValueKey('setup-tab-tables')), findsOneWidget);
+    });
+  });
+
+  group('/#/dashboard mode-aware metrics and banners', () {
+    testWidgets('drink_stall shows sales/cost/profit Stat cards and hides '
+        'buffet head metrics & stock-count banner', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final repo = MockPosRepository.fromState(
+        _buildNonBuffetState(
+          businessType: BusinessType.drinkStall,
+          now: fixedNow,
+        ),
+        sessionStaffId: 'st1',
+      );
+      await tester.pumpWidget(
+        KepTohApp(
+          repository: repo,
+          now: fixedNow,
+          initialLocation: '/dashboard',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('dashboard-today-open-banner')),
+        findsNothing,
+      );
+      expect(find.text('ไปนับของเหลือ'), findsNothing);
+      expect(find.text('ต้นทุนวัตถุดิบต่อหัว'), findsNothing);
+      expect(find.text('Food cost บุฟเฟต์'), findsNothing);
+      expect(find.textContaining('0 หัว'), findsNothing);
+
+      expect(find.text('ยอดขายรวม'), findsOneWidget);
+      expect(find.text('จำนวนบิล'), findsOneWidget);
+      expect(find.text('ต้นทุนสินค้า'), findsOneWidget);
+      expect(find.text('กำไรขั้นต้น'), findsOneWidget);
+      expect(find.text('กำไรสุทธิ (ประมาณ)'), findsOneWidget);
+      expect(find.text('ยอดขายแยกตามเมนู / สินค้า'), findsOneWidget);
+    });
+
+    testWidgets('general_pos without ingredients hides stock-count banner even '
+        'when today has 0 sales', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final repo = MockPosRepository.fromState(
+        _buildNonBuffetState(
+          businessType: BusinessType.generalPos,
+          now: fixedNow,
+          withSale: false,
+        ),
+        sessionStaffId: 'st1',
+      );
+      await tester.pumpWidget(
+        KepTohApp(
+          repository: repo,
+          now: fixedNow,
+          initialLocation: '/dashboard',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('dashboard-today-open-banner')),
+        findsNothing,
+      );
+      expect(find.text('ไปนับของเหลือ'), findsNothing);
+      expect(find.text('ยอดขายรวม'), findsOneWidget);
+    });
+  });
+
+  group('/#/bills & ReceiptCard mode-aware display', () {
+    testWidgets('drink_stall hides buffet heads stat and receipt buffet '
+        'metadata, while showing queueNo and modifier summary', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final repo = MockPosRepository.fromState(
+        _buildNonBuffetState(
+          businessType: BusinessType.drinkStall,
+          now: fixedNow,
+        ),
+        sessionStaffId: 'st1',
+      );
+      await tester.pumpWidget(
+        KepTohApp(repository: repo, now: fixedNow, initialLocation: '/bills'),
+      );
+      await tester.pumpAndSettle();
+
+      final statsGroup = find.byKey(const ValueKey('bills-stats-group'));
+      expect(
+        find.descendant(of: statsGroup, matching: find.text('ลูกค้า (หัว)')),
+        findsNothing,
+      );
+
+      // Tap bill row to inspect receipt copy
+      await tester.tap(find.byKey(const ValueKey('bill-row-no-b-mode-1')));
+      await tester.pumpAndSettle();
+
+      final card = find.byKey(const ValueKey('receipt-card'));
+      expect(card, findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('คิว #01')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: card,
+          matching: find.text('หวานน้อย (50%), ปั่น, ไข่มุก'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.textContaining('ผู้ใหญ่')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('ไม่จำกัดเวลา')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: card, matching: find.textContaining('โต๊ะ')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('general_pos ReceiptCard hides buffet metadata and queueNo', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final state = _buildNonBuffetState(
+        businessType: BusinessType.generalPos,
+        now: fixedNow,
+      );
+      final bill = state.sales.first;
+      expect(bill.queueNo, isNull);
+
+      await tester.pumpWidget(
+        _wrap(
+          SingleChildScrollView(
+            child: ReceiptCard(shop: state.shop, bill: bill, isCopy: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('หวานน้อย (50%), ปั่น, ไข่มุก'), findsOneWidget);
+      expect(find.textContaining('คิว #'), findsNothing);
+      expect(find.textContaining('ผู้ใหญ่'), findsNothing);
+      expect(find.text('ไม่จำกัดเวลา'), findsNothing);
+      expect(find.textContaining('โต๊ะ'), findsNothing);
+    });
+  });
+
+  group('/#/pos PosSuccessModal mode-aware queue button', () {
+    testWidgets(
+      'shows พิมพ์ใบคิวชง in drink_stall and hides it in general_pos',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final drinkState = _buildNonBuffetState(
+          businessType: BusinessType.drinkStall,
+          now: fixedNow,
+        );
+        await tester.pumpWidget(
+          _wrap(
+            PosSuccessModal(
+              shop: drinkState.shop,
+              bill: drinkState.sales.first,
+              onNextBill: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('pos-print-queue-btn')),
+          findsOneWidget,
+        );
+        expect(find.text('พิมพ์ใบคิวชง'), findsOneWidget);
+        expect(find.text('หวานน้อย (50%), ปั่น, ไข่มุก'), findsOneWidget);
+
+        final generalState = _buildNonBuffetState(
+          businessType: BusinessType.generalPos,
+          now: fixedNow,
+        );
+        await tester.pumpWidget(
+          _wrap(
+            PosSuccessModal(
+              shop: generalState.shop,
+              bill: generalState.sales.first,
+              onNextBill: () {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('pos-print-queue-btn')), findsNothing);
+        expect(find.text('พิมพ์ใบคิวชง'), findsNothing);
+        expect(
+          find.byKey(const ValueKey('pos-print-receipt-btn')),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey('pos-next-bill-btn')), findsOneWidget);
+      },
+    );
+  });
+}

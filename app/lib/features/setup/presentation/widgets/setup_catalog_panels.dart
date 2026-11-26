@@ -89,6 +89,7 @@ class SetupCatalogPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = state.posState;
+    final profile = ShopModeProfile.fromShop(s.shop);
     return switch (state.activeTab) {
       'packages' => CrudSectionShell<PackageItem>(
         title: 'แพ็กเกจบุฟเฟต์',
@@ -139,10 +140,16 @@ class SetupCatalogPanel extends StatelessWidget {
         onRequestDelete: onRequestDelete,
       ),
       'addons' => CrudSectionShell<AddonItem>(
-        title: 'สินค้าขายเสริม · เครื่องดื่ม',
-        desc: 'คิดเงินเพิ่มนอกบุฟเฟต์ และตัดสต็อกเมื่อส่งออเดอร์/รับเงิน',
+        title: profile.useBuffetPackages
+            ? 'สินค้าขายเสริม · เครื่องดื่ม'
+            : 'เมนู / สินค้า',
+        desc: profile.useBuffetPackages
+            ? 'คิดเงินเพิ่มนอกบุฟเฟต์ และตัดสต็อกเมื่อส่งออเดอร์/รับเงิน'
+            : 'จัดการเมนู ราคาขาย ต้นทุน และตัดสต็อกเมื่อชำระเงิน',
         addButtonKey: const ValueKey('setup-add-addons-btn'),
-        addLabel: 'เพิ่มสินค้าเสริม',
+        addLabel: profile.useBuffetPackages
+            ? 'เพิ่มสินค้าเสริม'
+            : 'เพิ่มเมนู / สินค้า',
         headerPills: [
           Pill(
             tone: PillTone.green,

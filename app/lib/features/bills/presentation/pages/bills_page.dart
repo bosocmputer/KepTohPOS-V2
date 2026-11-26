@@ -54,6 +54,9 @@ class BillsPage extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final state = context.watch<BillsCubit>().state;
     final cubit = context.read<BillsCubit>();
+    final profile = ShopModeProfile.fromShop(state.posState.shop);
+    final showBuffetHeads = profile.useBuffetPackages;
+    final showTableCol = profile.useTables || profile.useQueueNumber;
     final selectedBill = state.selectedBill;
     final screenW = MediaQuery.sizeOf(context).width;
     final isMobile = screenW <= AppDimensions.mobileBp;
@@ -115,11 +118,12 @@ class BillsPage extends StatelessWidget {
                           : 'ไม่มีบิลยกเลิก',
                       tone: voided ? StatTone.red : StatTone.neutral,
                     ),
-                    Stat(
-                      label: 'ลูกค้า (หัว)',
-                      value: '${state.totalPaidHeads}',
-                      sub: 'ทานฟรี ${state.totalFreeHeads} คน',
-                    ),
+                    if (showBuffetHeads)
+                      Stat(
+                        label: 'ลูกค้า (หัว)',
+                        value: '${state.totalPaidHeads}',
+                        sub: 'ทานฟรี ${state.totalFreeHeads} คน',
+                      ),
                   ],
                 ),
                 if (state.salesByMethod.isNotEmpty) ...[
@@ -180,19 +184,28 @@ class BillsPage extends StatelessWidget {
                       label: 'เวลา',
                       cellBuilder: (_, b) => Text(thTime(b.at), style: tabular),
                     ),
-                    DataTableCol<BillRecord>(
-                      key: 'table',
-                      label: 'โต๊ะ',
-                      cellBuilder: (_, b) => oneLine(b.tableName, rowBold(b)),
-                    ),
-                    DataTableCol<BillRecord>(
-                      key: 'heads',
-                      label: 'ลูกค้า',
-                      cellBuilder: (_, b) => oneLine(
-                        '${b.heads.a + b.heads.c + b.heads.f} คน',
-                        tabular,
+                    if (showTableCol)
+                      DataTableCol<BillRecord>(
+                        key: 'table',
+                        label: profile.useTables ? 'โต๊ะ' : 'คิว',
+                        cellBuilder: (_, b) => oneLine(
+                          profile.useTables
+                              ? b.tableName
+                              : (b.queueNo != null
+                                    ? 'คิว #${padInt(b.queueNo!)}'
+                                    : b.tableName),
+                          rowBold(b),
+                        ),
                       ),
-                    ),
+                    if (showBuffetHeads)
+                      DataTableCol<BillRecord>(
+                        key: 'heads',
+                        label: 'ลูกค้า',
+                        cellBuilder: (_, b) => oneLine(
+                          '${b.heads.a + b.heads.c + b.heads.f} คน',
+                          tabular,
+                        ),
+                      ),
                     DataTableCol<BillRecord>(
                       key: 'method',
                       label: 'ชำระโดย',
@@ -254,11 +267,13 @@ class BillsPage extends StatelessWidget {
                             style: boldInk,
                           ),
                           const SizedBox.shrink(),
-                          const SizedBox.shrink(),
-                          Text(
-                            '${state.totalPaidHeads + state.totalFreeHeads} คน',
-                            style: boldInk,
-                          ),
+                          if (showTableCol) const SizedBox.shrink(),
+                          if (showBuffetHeads)
+                            Text(
+                              '${state.totalPaidHeads + state.totalFreeHeads}'
+                              ' คน',
+                              style: boldInk,
+                            ),
                           const SizedBox.shrink(),
                           const SizedBox.shrink(),
                           Text(

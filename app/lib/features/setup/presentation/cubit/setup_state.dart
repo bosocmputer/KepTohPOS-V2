@@ -4,6 +4,16 @@ import 'package:equatable/equatable.dart';
 /// Lifecycle status for [SetupState].
 enum SetupStatus { initial, loading, ready, saving, error }
 
+/// Resolves [tab] against [ShopModeProfile.fromShop], falling back to
+/// `'shop'` when the requested tab is disabled for the shop's mode.
+String normalizeSetupTab(String tab, ShopConfig shop) {
+  final profile = ShopModeProfile.fromShop(shop);
+  if (tab == 'packages' && !profile.useBuffetPackages) return 'shop';
+  if (tab == 'qrMenu' && !profile.useQrSelfOrder) return 'shop';
+  if (tab == 'tables' && !profile.useTables) return 'shop';
+  return tab;
+}
+
 /// Immutable state for `SetupCubit` (`SetupView` in `prototype/index.html`).
 class SetupState extends Equatable {
   const new({
