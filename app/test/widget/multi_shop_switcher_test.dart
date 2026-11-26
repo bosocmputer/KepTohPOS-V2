@@ -23,13 +23,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class _FakeDeviceSession implements DeviceSession {
   new({
-    this.shops = const <OwnedShop>[],
+    List<OwnedShop> shops = const <OwnedShop>[],
     this.isOwnerSignedIn = true,
     String? email = 'owner@keptoh.app',
-  }) : _ownerEmail = email;
+  }) : shops = List<OwnedShop>.from(shops),
+       _ownerEmail = email;
 
   final List<OwnedShop> shops;
   @override
@@ -48,6 +50,8 @@ class _FakeDeviceSession implements DeviceSession {
   String? verifiedStaffId;
   String? verifiedPin;
   PinSignInResult nextVerifyResult = PinSignInResult.success;
+  final List<String> archivedShopIds = <String>[];
+  Exception? archiveError;
 
   @override
   ValueListenable<bool> get busy => _busy;
@@ -59,7 +63,14 @@ class _FakeDeviceSession implements DeviceSession {
   Future<String?> pairedShopId() async => null;
 
   @override
-  Future<List<OwnedShop>> ownerShops() async => shops;
+  Future<List<OwnedShop>> ownerShops() async => List<OwnedShop>.from(shops);
+
+  @override
+  Future<void> archiveShop(String shopId) async {
+    if (archiveError != null) throw archiveError!;
+    archivedShopIds.add(shopId);
+    shops.removeWhere((s) => s.id == shopId);
+  }
 
   @override
   Future<void> pairThisDevice(String shopId, String deviceName) async {
@@ -308,6 +319,182 @@ void main() {
         expect(session.createdBusinessType, BusinessType.buffetQr);
         expect(session.pairedShopIdArg, 'shop-created-1');
         expect(pairedId, 'shop-created-1');
+      },
+    );
+  });
+
+  group('OwnerShopStep archive shop flow', () {
+    const existingShops = <OwnedShop>[
+      OwnedShop(id: 's-buffet', name: 'หมูกระทะริมน้ำ'),
+      OwnedShop(
+        id: 's-drink',
+        name: 'ชาไทยหน้ามอ',
+        businessType: BusinessType.drinkStall,
+      ),
+    ];
+
+    testWidgets(
+      'requires exact shop name match to confirm archive and reloads list',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final session = _FakeDeviceSession(shops: existingShops);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.build(brightness: Brightness.light),
+            home: OnboardingShell(
+              child: OwnerShopStep(session: session, onPaired: (_) {}),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final deleteBtn = find.byKey(
+          const ValueKey('archive-shop-btn-s-drink'),
+        );
+        expect(deleteBtn, findsOneWidget);
+        await tester.ensureVisible(deleteBtn);
+        await tester.tap(deleteBtn);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('archive-shop-dialog')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'ร้านจะถูกซ่อนและยกเลิกการเชื่อมต่อเครื่อง POS ทั้งหมด '
+            '(ประวัติบิลเดิมยังคงถูกเก็บไว้ตามกฎหมาย)',
+          ),
+          findsOneWidget,
+        );
+
+        // Confirm button disabled initially and when typed name mismatches
+        final confirmBtnFinder = find.byKey(
+          const ValueKey('archive-shop-confirm-btn'),
+        );
+        expect(tester.widget<Btn>(confirmBtnFinder).disabled, isTrue);
+
+        await tester.enterText(
+          find.byKey(const ValueKey('archive-shop-name-input')),
+          'ชาไทยผิดชื่อ',
+        );
+        await tester.pump();
+        expect(tester.widget<Btn>(confirmBtnFinder).disabled, isTrue);
+        expect(session.archivedShopIds, isEmpty);
+
+        // Exact shop name enables confirm button
+        await tester.enterText(
+          find.byKey(const ValueKey('archive-shop-name-input')),
+          'ชาไทยหน้ามอ',
+        );
+        await tester.pump();
+        expect(tester.widget<Btn>(confirmBtnFinder).disabled, isFalse);
+
+        await tester.tap(confirmBtnFinder);
+        await tester.pumpAndSettle();
+
+        expect(session.archivedShopIds, <String>['s-drink']);
+        expect(find.byKey(const ValueKey('archive-shop-dialog')), findsNothing);
+        expect(find.text('ชาไทยหน้ามอ'), findsNothing);
+        expect(find.text('หมูกระทะริมน้ำ'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'archiving the last remaining shop reveals the create-shop form',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(768, 1024));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final session = _FakeDeviceSession(
+          shops: const <OwnedShop>[
+            OwnedShop(id: 's-only', name: 'ร้านเดียวที่มี'),
+          ],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.build(brightness: Brightness.light),
+            home: OnboardingShell(
+              child: OwnerShopStep(session: session, onPaired: (_) {}),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('archive-shop-btn-s-only')));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const ValueKey('archive-shop-name-input')),
+          'ร้านเดียวที่มี',
+        );
+        await tester.pump();
+        await tester.tap(
+          find.byKey(const ValueKey('archive-shop-confirm-btn')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(session.archivedShopIds, <String>['s-only']);
+        expect(find.byKey(const ValueKey('shop-name-input')), findsOneWidget);
+        expect(find.text('สร้างร้านของคุณ'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'shows server error inside archive dialog and keeps shop in list',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final session = _FakeDeviceSession(shops: existingShops)
+          ..archiveError = const PostgrestException(
+            message: 'ไม่สามารถลบร้านได้ขณะมีกะเปิดอยู่ กรุณาปิดกะทั้งหมดก่อน',
+          );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.build(brightness: Brightness.light),
+            home: OnboardingShell(
+              child: OwnerShopStep(session: session, onPaired: (_) {}),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const ValueKey('archive-shop-btn-s-buffet')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const ValueKey('archive-shop-name-input')),
+          'หมูกระทะริมน้ำ',
+        );
+        await tester.pump();
+        await tester.tap(
+          find.byKey(const ValueKey('archive-shop-confirm-btn')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('archive-shop-error')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('ไม่สามารถลบร้านได้ขณะมีกะเปิดอยู่ กรุณาปิดกะทั้งหมดก่อน'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const ValueKey('archive-shop-cancel-btn')));
+        await tester.pumpAndSettle();
+        expect(find.text('หมูกระทะริมน้ำ'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
   });

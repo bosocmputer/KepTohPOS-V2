@@ -247,6 +247,8 @@ abstract final class AppDimensions {
   static const double rightDrawerW = 340;
   static const double orderPanelCompactW = 360;
   static const double orderPanelW = 396;
+  static const double posCartCompactW = 332;
+  static const double posCartW = 370;
 
   /// Screen content & topbar horizontal padding: `24` at `>= 1180`, `16` at
   /// `< 1180`.
@@ -265,6 +267,11 @@ abstract final class AppDimensions {
   /// Right order/payment panel width: `396` at `>= 1180`, `360` at `< 1180`.
   static double rightPanelWidth(double screenWidth) =>
       screenWidth >= wideBp ? orderPanelW : orderPanelCompactW;
+
+  /// Quick Counter POS cart panel width: `370` on desktop (`>= 1180`), `332` on
+  /// iPad landscape (`820..1179`).
+  static double posCartWidth(double screenWidth) =>
+      screenWidth >= wideBp ? posCartW : posCartCompactW;
 
   /// Product catalog grid columns: `4` at `>= 1180`, `3` at `761..1179`,
   /// `2` at `<= 760`.

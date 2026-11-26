@@ -104,11 +104,15 @@ class _PosCartPanelState extends State<PosCartPanel> {
             ),
             child: Row(
               children: [
-                Text(
-                  'ตะกร้าสินค้า',
-                  style: tt.titleMedium?.copyWith(
-                    color: t.ink,
-                    fontWeight: FontWeight.w700,
+                Flexible(
+                  child: Text(
+                    'ตะกร้าสินค้า',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tt.titleMedium?.copyWith(
+                      color: t.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 const SizedBox(width: AppDimensions.space2),
@@ -122,7 +126,6 @@ class _PosCartPanelState extends State<PosCartPanel> {
                 if (state.cart.isNotEmpty)
                   Btn(
                     key: const ValueKey('pos-clear-cart-btn'),
-                    size: BtnSize.sm,
                     kind: BtnKind.ghost,
                     icon: 'trash',
                     label: 'ล้าง',
@@ -320,25 +323,28 @@ class _CartLineTile extends StatelessWidget {
           const SizedBox(height: AppDimensions.space2),
           Row(
             children: [
-              Text(
-                '${bahtSmart(item.unitPrice)} / หน่วย',
-                style: tt.labelSmall?.copyWith(
-                  color: t.muted,
-                  fontFeatures: const <FontFeature>[
-                    FontFeature.tabularFigures(),
-                  ],
+              Expanded(
+                child: Text(
+                  '${bahtSmart(item.unitPrice)} / หน่วย',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tt.labelSmall?.copyWith(
+                    color: t.muted,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: AppDimensions.space2),
               Btn(
                 key: ValueKey('cart-qty-dec-$index'),
-                size: BtnSize.sm,
                 icon: 'minus',
                 semanticLabel: 'ลดจำนวน',
                 onPressed: () => onUpdateQty(-1),
               ),
               SizedBox(
-                width: 34,
+                width: 30,
                 child: Text(
                   '${item.qty}',
                   textAlign: TextAlign.center,
@@ -353,7 +359,6 @@ class _CartLineTile extends StatelessWidget {
               ),
               Btn(
                 key: ValueKey('cart-qty-inc-$index'),
-                size: BtnSize.sm,
                 icon: 'plus',
                 semanticLabel: 'เพิ่มจำนวน',
                 onPressed: () => onUpdateQty(1),
@@ -361,7 +366,6 @@ class _CartLineTile extends StatelessWidget {
               const SizedBox(width: AppDimensions.space1),
               Btn(
                 key: ValueKey('cart-remove-$index'),
-                size: BtnSize.sm,
                 kind: BtnKind.ghost,
                 icon: 'trash',
                 semanticLabel: 'ลบรายการ',

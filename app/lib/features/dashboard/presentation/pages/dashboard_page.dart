@@ -241,22 +241,41 @@ class DashboardPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                '${sum.fieldName}รายวัน',
-                                style: tt.titleLarge,
-                              ),
-                              Flexible(
-                                child: Text(
+                          if (isMobile)
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: AppDimensions.space1,
+                              children: [
+                                Text(
+                                  '${sum.fieldName}รายวัน',
+                                  style: tt.titleLarge,
+                                ),
+                                Text(
                                   'เขียว = กำไร · แดง = ขาดทุน · '
                                   'เทา = ยังไม่ปิดยอด',
                                   style: tt.bodySmall?.copyWith(color: t.muted),
                                 ),
-                              ),
-                            ],
-                          ),
+                              ],
+                            )
+                          else
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  '${sum.fieldName}รายวัน',
+                                  style: tt.titleLarge,
+                                ),
+                                Flexible(
+                                  child: Text(
+                                    'เขียว = กำไร · แดง = ขาดทุน · '
+                                    'เทา = ยังไม่ปิดยอด',
+                                    style: tt.bodySmall?.copyWith(
+                                      color: t.muted,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           const SizedBox(height: AppDimensions.space2),
                           ProfitChart(
                             days: sum.days,

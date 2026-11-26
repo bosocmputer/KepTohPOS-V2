@@ -213,7 +213,7 @@ class _PosViewState extends State<_PosView> {
                         ),
                       ),
                       SizedBox(
-                        width: 370,
+                        width: AppDimensions.posCartWidth(constraints.maxWidth),
                         child: PosCartPanel(
                           state: state,
                           onUpdateQty: cubit.updateCartQty,
@@ -380,7 +380,7 @@ class _PosViewState extends State<_PosView> {
             sliver: SliverGrid(
               gridDelegate: isWide
                   ? const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 205,
+                      maxCrossAxisExtent: 236,
                       mainAxisExtent: 232,
                       crossAxisSpacing: AppDimensions.space3,
                       mainAxisSpacing: AppDimensions.space3,
@@ -448,7 +448,6 @@ class _ShiftClosedBanner extends StatelessWidget {
           Btn(
             key: const ValueKey('pos-open-shift-btn'),
             kind: BtnKind.primary,
-            size: BtnSize.sm,
             icon: 'clock',
             label: 'เปิดกะเพื่อเริ่มขาย',
             onPressed: onRequestOpenShift,
@@ -484,16 +483,22 @@ class _CategoryChip extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.space3_5,
-            vertical: AppDimensions.space2,
-          ),
-          child: Text(
-            label,
-            style: tt.bodySmall?.copyWith(
-              color: selected ? t.onPrimary : t.ink,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppDimensions.tap),
+          child: Center(
+            widthFactor: 1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.space3_5,
+                vertical: AppDimensions.space2,
+              ),
+              child: Text(
+                label,
+                style: tt.bodySmall?.copyWith(
+                  color: selected ? t.onPrimary : t.ink,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
             ),
           ),
         ),
@@ -655,46 +660,49 @@ class _MobileCartBar extends StatelessWidget {
               key: const ValueKey('pos-mobile-open-cart-btn'),
               onTap: onOpenCart,
               borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  vertical: AppDimensions.space1,
-                ),
-                child: Row(
-                  children: [
-                    Pill(
-                      label: '${state.itemCount}',
-                      tone: state.itemCount > 0
-                          ? PillTone.orange
-                          : PillTone.neutral,
-                    ),
-                    const SizedBox(width: AppDimensions.space2),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'ตะกร้าสินค้า',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: tt.labelSmall?.copyWith(color: t.muted),
-                          ),
-                          Text(
-                            bahtSmart(calc.total),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: tt.titleMedium?.copyWith(
-                              color: t.ink,
-                              fontWeight: FontWeight.w700,
-                              fontFeatures: const <FontFeature>[
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ],
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: AppDimensions.tap),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: AppDimensions.space1,
+                  ),
+                  child: Row(
+                    children: [
+                      Pill(
+                        label: '${state.itemCount}',
+                        tone: state.itemCount > 0
+                            ? PillTone.orange
+                            : PillTone.neutral,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: AppDimensions.space2),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'ตะกร้าสินค้า',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: tt.labelSmall?.copyWith(color: t.muted),
+                            ),
+                            Text(
+                              bahtSmart(calc.total),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: tt.titleMedium?.copyWith(
+                                color: t.ink,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: const <FontFeature>[
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -703,6 +711,7 @@ class _MobileCartBar extends StatelessWidget {
           Btn(
             key: const ValueKey('pos-mobile-checkout-btn'),
             kind: BtnKind.primary,
+            size: BtnSize.lg,
             disabled: !canCheckout,
             loading: state.isSubmitting,
             label: 'คิดเงิน',

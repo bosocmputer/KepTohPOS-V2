@@ -49,52 +49,65 @@ class DashboardHeroSection extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppDimensions.r),
               border: Border.all(color: t.line),
             ),
-            child: Row(
-              spacing: 12,
-              children: [
-                Expanded(
-                  child: Column(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final textCol = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text(
+                      'ปิดยอดล่าสุด · ${thDate(last.date)}'
+                      '${last.isToday ? " (วันนี้)" : ""}',
+                      style: tt.labelSmall?.copyWith(
+                        color: t.muted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      '${lastVal >= 0 ? "กำไร" : "ขาดทุน"} '
+                      '${baht(lastVal.abs())}',
+                      style: tt.displayMedium?.copyWith(
+                        color: lastVal >= 0 ? t.successInk : t.dangerInk,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      useBuffetPackages
+                          ? '${summary.fieldName} · ขาย ${baht(last.net)} − '
+                                'วัตถุดิบ ${baht(last.ingCost)} − '
+                                'เครื่องดื่ม ${baht(last.addonCost)}'
+                                '$spendPart$estPart'
+                          : !hasIngredients
+                          ? '${summary.fieldName} · ขาย ${baht(last.net)} − '
+                                'ต้นทุนสินค้า ${baht(last.addonCost)}'
+                                '$spendPart$estPart'
+                          : '${summary.fieldName} · ขาย ${baht(last.net)} − '
+                                'วัตถุดิบ ${baht(last.ingCost)} − '
+                                'ต้นทุนสินค้า ${baht(last.addonCost)}'
+                                '$spendPart$estPart',
+                      style: tt.bodySmall?.copyWith(color: t.muted),
+                    ),
+                  ],
+                );
+                if (constraints.maxWidth < 420) {
+                  return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 4,
+                    spacing: 12,
                     children: [
-                      Text(
-                        'ปิดยอดล่าสุด · ${thDate(last.date)}'
-                        '${last.isToday ? " (วันนี้)" : ""}',
-                        style: tt.labelSmall?.copyWith(
-                          color: t.muted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        '${lastVal >= 0 ? "กำไร" : "ขาดทุน"} '
-                        '${baht(lastVal.abs())}',
-                        style: tt.displayMedium?.copyWith(
-                          color: lastVal >= 0 ? t.successInk : t.dangerInk,
-                          fontSize: 30,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        useBuffetPackages
-                            ? '${summary.fieldName} · ขาย ${baht(last.net)} − '
-                                  'วัตถุดิบ ${baht(last.ingCost)} − '
-                                  'เครื่องดื่ม ${baht(last.addonCost)}'
-                                  '$spendPart$estPart'
-                            : !hasIngredients
-                            ? '${summary.fieldName} · ขาย ${baht(last.net)} − '
-                                  'ต้นทุนสินค้า ${baht(last.addonCost)}'
-                                  '$spendPart$estPart'
-                            : '${summary.fieldName} · ขาย ${baht(last.net)} − '
-                                  'วัตถุดิบ ${baht(last.ingCost)} − '
-                                  'ต้นทุนสินค้า ${baht(last.addonCost)}'
-                                  '$spendPart$estPart',
-                        style: tt.bodySmall?.copyWith(color: t.muted),
-                      ),
+                      textCol,
+                      PendingBadge(onTap: onGoSetupCosting),
                     ],
-                  ),
-                ),
-                PendingBadge(onTap: onGoSetupCosting),
-              ],
+                  );
+                }
+                return Row(
+                  spacing: 12,
+                  children: [
+                    Expanded(child: textCol),
+                    PendingBadge(onTap: onGoSetupCosting),
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(height: 16),
@@ -113,27 +126,51 @@ class DashboardHeroSection extends StatelessWidget {
               decoration: BoxDecoration(
                 border: Border(left: BorderSide(color: t.primary, width: 3)),
               ),
-              child: Row(
-                spacing: 12,
-                children: [
-                  const Pill(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  const pill = Pill(
                     label: 'วันนี้ยังไม่ปิดยอด',
                     tone: PillTone.orange,
-                  ),
-                  Expanded(
-                    child: Text(
-                      'วันนี้ยังไม่ได้นับของเหลือ '
-                      'กำไรของวันนี้จึงยังไม่รวมในตัวเลขด้านล่าง',
-                      style: tt.bodyMedium?.copyWith(color: t.ink),
-                    ),
-                  ),
-                  Btn(
-                    key: const ValueKey('dashboard-go-stock-btn'),
-                    kind: BtnKind.primary,
-                    label: 'ไปนับของเหลือ',
-                    onPressed: onGoStockCount,
-                  ),
-                ],
+                  );
+                  final desc = Text(
+                    'วันนี้ยังไม่ได้นับของเหลือ '
+                    'กำไรของวันนี้จึงยังไม่รวมในตัวเลขด้านล่าง',
+                    style: tt.bodyMedium?.copyWith(color: t.ink),
+                  );
+                  if (constraints.maxWidth < 520) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: AppDimensions.space2,
+                      children: [
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: pill,
+                        ),
+                        desc,
+                        Btn(
+                          key: const ValueKey('dashboard-go-stock-btn'),
+                          kind: BtnKind.primary,
+                          block: true,
+                          label: 'ไปนับของเหลือ',
+                          onPressed: onGoStockCount,
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    spacing: 12,
+                    children: [
+                      pill,
+                      Expanded(child: desc),
+                      Btn(
+                        key: const ValueKey('dashboard-go-stock-btn'),
+                        kind: BtnKind.primary,
+                        label: 'ไปนับของเหลือ',
+                        onPressed: onGoStockCount,
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -176,6 +213,7 @@ class DashboardBreakdownGrid extends StatelessWidget {
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          spacing: AppDimensions.space2,
           children: [
             Expanded(
               child: Text(title, style: Theme.of(ctx).textTheme.titleLarge),

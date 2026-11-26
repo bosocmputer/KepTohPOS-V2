@@ -57,9 +57,13 @@ class BillsMethodSummaryBar extends StatelessWidget {
                 children: [
                   AppIcon(billsMethodIcon(entry.key), size: 14, color: t.muted),
                   const SizedBox(width: AppDimensions.space1_5),
-                  Text(
-                    '${entry.key}: ',
-                    style: tt.bodySmall?.copyWith(color: t.muted),
+                  Flexible(
+                    child: Text(
+                      '${entry.key}: ',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: tt.bodySmall?.copyWith(color: t.muted),
+                    ),
                   ),
                   Text(
                     bahtSmart(entry.value),

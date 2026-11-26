@@ -818,11 +818,15 @@ class _SetupTemplateImportCardState extends State<SetupTemplateImportCard> {
                 color: selected ? t.primaryInk : t.muted,
               ),
               const SizedBox(width: AppDimensions.space1_5),
-              Text(
-                opt.title,
-                style: tt.labelLarge?.copyWith(
-                  color: selected ? t.primaryInk : t.ink,
-                  fontWeight: FontWeight.w700,
+              Flexible(
+                child: Text(
+                  opt.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tt.labelLarge?.copyWith(
+                    color: selected ? t.primaryInk : t.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               if (isCurrentShopMode) ...[

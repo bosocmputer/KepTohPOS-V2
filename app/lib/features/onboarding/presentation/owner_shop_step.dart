@@ -5,6 +5,7 @@ import 'package:app/features/onboarding/data/device_session.dart';
 import 'package:app/features/onboarding/presentation/onboarding_shell.dart';
 import 'package:app/features/onboarding/presentation/owner_pin_setup.dart';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class _BusinessModeOption {
   const new({
@@ -59,7 +60,7 @@ class OwnerShopStep extends StatefulWidget {
 }
 
 class _OwnerShopStepState extends State<OwnerShopStep> {
-  late final Future<List<OwnedShop>> _shops = widget.session.ownerShops();
+  late Future<List<OwnedShop>> _shops = widget.session.ownerShops();
   bool _creatingNew = false;
   String _shopName = '';
   String _ownerName = '';
@@ -275,67 +276,113 @@ class _OwnerShopStepState extends State<OwnerShopStep> {
     );
   }
 
+  void _reloadShops() {
+    setState(() {
+      _shops = widget.session.ownerShops();
+      _creatingNew = false;
+      _error = '';
+    });
+  }
+
+  Future<void> _openArchiveDialog(OwnedShop shop) async {
+    final archived = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) =>
+          _ArchiveShopDialog(shop: shop, onArchive: widget.session.archiveShop),
+    );
+    if (archived == true && mounted) {
+      _reloadShops();
+    }
+  }
+
   Widget _shopCard(BuildContext context, OwnedShop shop) {
     final t = context.tokens;
     final tt = Theme.of(context).textTheme;
     final radius = BorderRadius.circular(AppDimensions.radiusMd);
 
-    return Material(
-      color: t.surface,
-      borderRadius: radius,
-      child: InkWell(
-        key: ValueKey('use-shop-${shop.id}'),
-        onTap: _busy ? null : () => _pair(() async => shop.id),
+    return Container(
+      decoration: BoxDecoration(
+        color: t.surface,
         borderRadius: radius,
-        child: Container(
-          padding: const EdgeInsets.all(AppDimensions.space3_5),
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(color: t.line),
-          ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: AppDimensions.avatarSm / 2 + 4,
-                backgroundColor: t.primarySoft,
-                child: AppIcon(
-                  _iconForBusinessType(shop.businessType),
-                  size: AppDimensions.iconSm,
-                  color: t.primary,
+        border: Border.all(color: t.line),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: ValueKey('use-shop-${shop.id}'),
+                onTap: _busy ? null : () => _pair(() async => shop.id),
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(AppDimensions.radiusMd),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppDimensions.space3_5),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: AppDimensions.avatarSm / 2 + 4,
+                        backgroundColor: t.primarySoft,
+                        child: AppIcon(
+                          _iconForBusinessType(shop.businessType),
+                          size: AppDimensions.iconSm,
+                          color: t.primary,
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.space3),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              shop.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: tt.titleSmall?.copyWith(
+                                color: t.ink,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: AppDimensions.space1),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Pill(
+                                key: ValueKey('shop-type-badge-${shop.id}'),
+                                label: shop.businessType.label,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.space2),
+                      AppIcon(
+                        'forward',
+                        size: AppDimensions.iconSm,
+                        color: t.muted,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(width: AppDimensions.space3),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      shop.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tt.titleSmall?.copyWith(
-                        color: t.ink,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: AppDimensions.space1),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Pill(
-                        key: ValueKey('shop-type-badge-${shop.id}'),
-                        label: shop.businessType.label,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppDimensions.space2),
-              AppIcon('forward', size: AppDimensions.iconSm, color: t.muted),
-            ],
+            ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.only(right: AppDimensions.space2_5),
+            child: Btn(
+              key: ValueKey('archive-shop-btn-${shop.id}'),
+              kind: BtnKind.danger,
+              icon: 'trash',
+              semanticLabel: 'ลบร้าน ${shop.name}',
+              disabled: _busy,
+              onPressed: () => _openArchiveDialog(shop),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -439,6 +486,114 @@ class _OwnerShopStepState extends State<OwnerShopStep> {
           ],
         );
       },
+    );
+  }
+}
+
+class _ArchiveShopDialog extends StatefulWidget {
+  const new({required this.shop, required this.onArchive});
+
+  final OwnedShop shop;
+  final Future<void> Function(String shopId) onArchive;
+
+  @override
+  State<_ArchiveShopDialog> createState() => _ArchiveShopDialogState();
+}
+
+class _ArchiveShopDialogState extends State<_ArchiveShopDialog> {
+  String _typedName = '';
+  bool _submitting = false;
+  String _error = '';
+
+  bool get _matchesName => _typedName.trim() == widget.shop.name.trim();
+
+  Future<void> _confirmArchive() async {
+    if (_submitting || !_matchesName) return;
+    setState(() {
+      _submitting = true;
+      _error = '';
+    });
+    try {
+      await widget.onArchive(widget.shop.id);
+      if (mounted) Navigator.of(context).pop(true);
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+      final msg = e.message.trim();
+      setState(() {
+        _submitting = false;
+        _error = msg.isNotEmpty ? msg : 'ลบร้านไม่สำเร็จ กรุณาลองใหม่';
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _error = 'ลบร้านไม่สำเร็จ กรุณาลองใหม่';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.all(AppDimensions.space4),
+      child: Modal(
+        key: const ValueKey('archive-shop-dialog'),
+        title: 'ลบร้านค้า',
+        sub: widget.shop.name,
+        onClose: _submitting ? null : () => Navigator.of(context).pop(false),
+        footer: [
+          Btn(
+            key: const ValueKey('archive-shop-cancel-btn'),
+            label: 'ยกเลิก',
+            disabled: _submitting,
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+          Btn(
+            key: const ValueKey('archive-shop-confirm-btn'),
+            label: 'ลบร้าน',
+            kind: BtnKind.dangerSolid,
+            loading: _submitting,
+            disabled: _submitting || !_matchesName,
+            onPressed: _confirmArchive,
+          ),
+        ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'ร้านจะถูกซ่อนและยกเลิกการเชื่อมต่อเครื่อง POS ทั้งหมด '
+              '(ประวัติบิลเดิมยังคงถูกเก็บไว้ตามกฎหมาย)',
+              style: tt.bodyMedium?.copyWith(color: t.ink),
+            ),
+            const SizedBox(height: AppDimensions.space4),
+            Field(
+              label: 'พิมพ์ชื่อร้าน "${widget.shop.name}" เพื่อยืนยัน',
+              child: AppTextInput(
+                key: const ValueKey('archive-shop-name-input'),
+                value: _typedName,
+                placeholder: widget.shop.name,
+                readOnly: _submitting,
+                onChanged: (v) => setState(() {
+                  _typedName = v;
+                  _error = '';
+                }),
+              ),
+            ),
+            if (_error.isNotEmpty) ...[
+              const SizedBox(height: AppDimensions.space3),
+              Text(
+                _error,
+                key: const ValueKey('archive-shop-error'),
+                style: tt.bodySmall?.copyWith(color: t.dangerInk),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

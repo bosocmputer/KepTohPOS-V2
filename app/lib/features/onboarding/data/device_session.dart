@@ -251,6 +251,7 @@ class DeviceSession {
     final rows = await owner
         .from('shops')
         .select('id, name, business_type')
+        .filter('archived_at', 'is', null)
         .order('name');
     return rows
         .map(
@@ -261,6 +262,14 @@ class DeviceSession {
           ),
         )
         .toList();
+  }
+
+  /// Soft-deletes (archives) [shopId] and revokes all devices paired with it.
+  Future<void> archiveShop(String shopId) async {
+    await owner.rpc<void>(
+      'archive_shop',
+      params: <String, dynamic>{'p_shop_id': shopId},
+    );
   }
 
   /// Creates a shop with its first owner staff member.

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/widgets/btn.dart';
 import 'package:flutter/material.dart';
@@ -108,19 +110,36 @@ class Modal extends StatelessWidget {
                     border: Border(top: BorderSide(color: tokens.line)),
                   ),
                   child: footerLeading != null
-                      ? Row(
-                          children: [
-                            Expanded(child: footerLeading!),
-                            if (footer.isNotEmpty) ...[
-                              const SizedBox(width: AppDimensions.space3),
-                              Wrap(
-                                alignment: WrapAlignment.end,
-                                spacing: AppDimensions.space2_5,
-                                runSpacing: AppDimensions.space2,
-                                children: footer,
-                              ),
-                            ],
-                          ],
+                      ? LayoutBuilder(
+                          builder: (context, constraints) {
+                            final wrapWidget = Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: AppDimensions.space2_5,
+                              runSpacing: AppDimensions.space2,
+                              children: footer,
+                            );
+                            if (constraints.maxWidth < 440 &&
+                                footer.isNotEmpty) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  footerLeading!,
+                                  const SizedBox(height: AppDimensions.space2),
+                                  wrapWidget,
+                                ],
+                              );
+                            }
+                            return Row(
+                              children: [
+                                Expanded(child: footerLeading!),
+                                if (footer.isNotEmpty) ...[
+                                  const SizedBox(width: AppDimensions.space3),
+                                  wrapWidget,
+                                ],
+                              ],
+                            );
+                          },
                         )
                       : Wrap(
                           alignment: WrapAlignment.end,
@@ -214,7 +233,7 @@ class RightSheetDrawer extends StatelessWidget {
             Align(
               alignment: Alignment.centerRight,
               child: Container(
-                width: width,
+                width: math.min(width, MediaQuery.sizeOf(context).width),
                 height: double.infinity,
                 decoration: BoxDecoration(
                   color: t.surface,
