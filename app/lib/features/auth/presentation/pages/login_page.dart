@@ -17,18 +17,38 @@ export 'package:app/features/auth/presentation/widgets/login_hero_panel.dart';
 /// Full-bleed PIN Login screen supporting Landscape Split-View (`>= 860px`),
 /// Portrait Tablet (`768x1024`), and Mobile (`< 600px`) with iPhone-style
 /// auto-submitting 4-digit PIN entry.
-class LoginPage extends StatelessWidget {
-  const new({super.key, this.onLoggedIn});
+class LoginPage extends StatefulWidget {
+  const new({super.key, this.onLoggedIn, this.onSwitchShop});
 
   final VoidCallback? onLoggedIn;
+  final Future<void> Function()? onSwitchShop;
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  bool _switchingShop = false;
+
+  Future<void> _handleSwitchShop() async {
+    final onSwitch = widget.onSwitchShop;
+    if (_switchingShop || onSwitch == null) return;
+    setState(() => _switchingShop = true);
+    try {
+      await onSwitch();
+    } finally {
+      if (mounted) setState(() => _switchingShop = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
+    final onSwitch = widget.onSwitchShop == null ? null : _handleSwitchShop;
 
     return BlocConsumer<AuthCubit, AuthState>(
       listenWhen: (prev, curr) => !prev.isAuthenticated && curr.isAuthenticated,
-      listener: (context, state) => onLoggedIn?.call(),
+      listener: (context, state) => widget.onLoggedIn?.call(),
       builder: (context, state) => Scaffold(
         backgroundColor: tokens.surface,
         body: LayoutBuilder(
@@ -41,12 +61,24 @@ class LoginPage extends StatelessWidget {
                       flex: 6,
                       child: SafeArea(
                         left: false,
-                        child: _LoginViewport(state: state, isWide: true),
+                        child: _LoginViewport(
+                          state: state,
+                          isWide: true,
+                          onSwitchShop: onSwitch,
+                          disableKeyboard: _switchingShop,
+                        ),
                       ),
                     ),
                   ],
                 )
-              : SafeArea(child: _LoginViewport(state: state, isWide: false)),
+              : SafeArea(
+                  child: _LoginViewport(
+                    state: state,
+                    isWide: false,
+                    onSwitchShop: onSwitch,
+                    disableKeyboard: _switchingShop,
+                  ),
+                ),
         ),
       ),
     );
@@ -54,10 +86,17 @@ class LoginPage extends StatelessWidget {
 }
 
 class _LoginViewport extends StatelessWidget {
-  const new({required this.state, required this.isWide});
+  const new({
+    required this.state,
+    required this.isWide,
+    this.onSwitchShop,
+    this.disableKeyboard = false,
+  });
 
   final AuthState state;
   final bool isWide;
+  final VoidCallback? onSwitchShop;
+  final bool disableKeyboard;
 
   @override
   Widget build(BuildContext context) {
@@ -82,11 +121,25 @@ class _LoginViewport extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox.shrink(),
+                  if (onSwitchShop != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Btn(
+                        key: const ValueKey('login-switch-shop-btn'),
+                        label: '← เปลี่ยนร้านค้า',
+                        kind: BtnKind.ghost,
+                        size: BtnSize.sm,
+                        disabled: disableKeyboard,
+                        onPressed: onSwitchShop,
+                      ),
+                    )
+                  else
+                    const SizedBox.shrink(),
                   _LoginFormPanel(
                     state: state,
                     compact: compact,
                     compactKeyHeight: !isMobile && isCompactH,
+                    disableKeyboard: disableKeyboard,
                   ),
                   Padding(
                     padding: const EdgeInsets.only(top: AppDimensions.space3),
@@ -110,11 +163,13 @@ class _LoginFormPanel extends StatelessWidget {
     required this.state,
     required this.compact,
     this.compactKeyHeight = false,
+    this.disableKeyboard = false,
   });
 
   final AuthState state;
   final bool compact;
   final bool compactKeyHeight;
+  final bool disableKeyboard;
 
   @override
   Widget build(BuildContext context) {
@@ -221,7 +276,7 @@ class _LoginFormPanel extends StatelessWidget {
           maxLen: 4,
           maxWidth: double.infinity,
           filledKeys: true,
-          keyboard: true,
+          keyboard: !disableKeyboard,
           showClear: true,
           keyHeight: compact ? 52 : (compactKeyHeight ? 54 : 60),
           rowGap: tight ? AppDimensions.space2 : AppDimensions.space3,

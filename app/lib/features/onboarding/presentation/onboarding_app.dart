@@ -18,11 +18,14 @@ enum _Step { loading, failed, choose, code, ownerLogin, ownerShop }
 /// First screen in Supabase mode: restores the device or pairs it to a shop,
 /// then hands over to [KepTohApp].
 class OnboardingApp extends StatefulWidget {
-  const new({super.key, this.session});
+  const new({super.key, this.session, this.switchShopFlow = false});
 
   /// An already started session, when the app comes back here after the
   /// device leaves its shop.
   final DeviceSession? session;
+
+  /// Whether onboarding was opened from the login screen's shop switcher.
+  final bool switchShopFlow;
 
   @override
   State<OnboardingApp> createState() => _OnboardingAppState();
@@ -61,7 +64,11 @@ class _OnboardingAppState extends State<OnboardingApp> {
         final query = Uri.base.queryParameters;
         final pair = query['pair']?.trim() ?? '';
         setState(() {
-          if (pair.isNotEmpty) {
+          if (widget.switchShopFlow) {
+            _step = session.isOwnerSignedIn
+                ? _Step.ownerShop
+                : _Step.ownerLogin;
+          } else if (pair.isNotEmpty) {
             _code = pair;
             _codeFromLink = true;
             _step = _Step.code;

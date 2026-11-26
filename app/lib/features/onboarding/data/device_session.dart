@@ -1,6 +1,7 @@
 import 'package:app/core/data/supabase/network_activity.dart';
 import 'package:app/core/data/supabase/supabase_pos_repository.dart';
 import 'package:app/domain/business_type.dart';
+import 'package:app/domain/pos_repository.dart';
 import 'package:app/features/onboarding/data/captcha.dart';
 import 'package:app/features/onboarding/data/device_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -13,10 +14,15 @@ const OAuthProvider _kLineProvider = OAuthProvider('custom:line');
 
 /// A shop the signed-in owner or manager belongs to.
 class OwnedShop {
-  const new({required this.id, required this.name});
+  const new({
+    required this.id,
+    required this.name,
+    this.businessType = BusinessType.buffetClassic,
+  });
 
   final String id;
   final String name;
+  final BusinessType businessType;
 }
 
 /// A POS device of the shop, as the owner sees it in setup.
@@ -107,14 +113,37 @@ class DeviceSession {
     return _staffStorage = _LocalDeviceStorage(storage);
   }
 
-  /// Unpairs this device from its shop and signs the owner out, so the
-  /// first screen shows again. The shop's data stays on the server.
-  Future<void> leaveShop() async {
+  /// Unpairs this device from its shop. When [signOutOwner] is `true`, also
+  /// signs the owner out so the first screen shows again; when `false`, keeps
+  /// the owner session intact so the shop picker opens immediately.
+  Future<void> leaveShop({bool signOutOwner = true}) async {
     await device.rpc<void>('leave_device');
     await _staffStorage?.clear();
     _staffStorage = null;
     await _deviceAuth.signOut();
-    if (isOwnerSignedIn) await owner.auth.signOut();
+    if (signOutOwner && isOwnerSignedIn) await owner.auth.signOut();
+  }
+
+  /// Unpairs this device from the current shop while keeping the signed-in
+  /// owner session so another shop can be selected immediately.
+  Future<void> switchShop() => leaveShop(signOutOwner: false);
+
+  /// Verifies an active owner's 4-digit [pin] on the server without altering
+  /// the current staff session or triggering a route redirect.
+  Future<PinSignInResult> verifyOwnerPin(String staffId, String pin) async {
+    final result = await device.rpc<Map<String, dynamic>>(
+      'verify_staff_pin',
+      params: <String, dynamic>{'p_staff_id': staffId, 'p_pin': pin},
+    );
+    if (result['ok'] != true) {
+      return result['reason'] == 'locked'
+          ? PinSignInResult.locked
+          : PinSignInResult.invalid;
+    }
+    if (result['role'] != 'owner') {
+      return PinSignInResult.invalid;
+    }
+    return PinSignInResult.success;
   }
 
   /// Initializes Supabase and restores this device's saved session.
@@ -219,9 +248,18 @@ class DeviceSession {
 
   /// Lists the shops the signed-in owner can manage.
   Future<List<OwnedShop>> ownerShops() async {
-    final rows = await owner.from('shops').select('id, name').order('name');
+    final rows = await owner
+        .from('shops')
+        .select('id, name, business_type')
+        .order('name');
     return rows
-        .map((r) => OwnedShop(id: r['id'] as String, name: r['name'] as String))
+        .map(
+          (r) => OwnedShop(
+            id: r['id'] as String,
+            name: r['name'] as String,
+            businessType: BusinessType.fromCode(r['business_type'] as String?),
+          ),
+        )
         .toList();
   }
 

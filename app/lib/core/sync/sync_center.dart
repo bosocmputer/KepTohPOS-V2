@@ -39,6 +39,7 @@ class SyncCenter {
   final ValueNotifier<List<OutboxEntry>> _entries =
       ValueNotifier<List<OutboxEntry>>(const <OutboxEntry>[]);
   bool _sending = false;
+  bool _disposed = false;
 
   /// Every command not yet accepted, oldest first.
   ValueListenable<List<OutboxEntry>> get entries => _entries;
@@ -101,6 +102,8 @@ class SyncCenter {
       : null;
 
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     unawaited(_sub.cancel());
     _entries.dispose();
   }

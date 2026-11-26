@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/di/injection.dart';
 import 'package:app/core/router/shell_placeholder_page.dart';
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/widgets/dev_components_page.dart';
@@ -7,11 +8,13 @@ import 'package:app/core/widgets/widgets.dart';
 import 'package:app/domain/domain.dart';
 import 'package:app/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:app/features/auth/presentation/pages/login_page.dart';
+import 'package:app/features/auth/presentation/widgets/switch_shop_dialog.dart';
 import 'package:app/features/bills/presentation/cubit/bills_cubit.dart';
 import 'package:app/features/bills/presentation/pages/bills_page.dart';
 import 'package:app/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:app/features/kitchen/presentation/cubit/kitchen_cubit.dart';
 import 'package:app/features/kitchen/presentation/pages/kitchen_page.dart';
+import 'package:app/features/onboarding/data/device_session.dart';
 import 'package:app/features/pos/presentation/pages/pos_page.dart';
 import 'package:app/features/reports/presentation/pages/reports_page.dart';
 import 'package:app/features/setup/presentation/cubit/setup_cubit.dart';
@@ -110,8 +113,20 @@ GoRouter createAppRouter({
       GoRoute(path: '/', redirect: (_, _) => modeProfile().defaultRoute),
       GoRoute(
         path: '/login',
-        builder: (context, state) =>
-            LoginPage(onLoggedIn: () => context.go(modeProfile().defaultRoute)),
+        builder: (context, state) => LoginPage(
+          onLoggedIn: () => context.go(modeProfile().defaultRoute),
+          onSwitchShop: sl.isRegistered<DeviceSession>()
+              ? () => handleSwitchShopFromLogin(
+                  context,
+                  session: sl<DeviceSession>(),
+                  repository:
+                      repository ??
+                      (sl.isRegistered<PosRepository>()
+                          ? sl<PosRepository>()
+                          : null),
+                )
+              : null,
+        ),
       ),
       GoRoute(
         path: '/tables/:tableId',

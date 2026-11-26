@@ -60,6 +60,7 @@ class OwnerShopStep extends StatefulWidget {
 
 class _OwnerShopStepState extends State<OwnerShopStep> {
   late final Future<List<OwnedShop>> _shops = widget.session.ownerShops();
+  bool _creatingNew = false;
   String _shopName = '';
   String _ownerName = '';
   BusinessType _businessType = BusinessType.buffetClassic;
@@ -71,6 +72,33 @@ class _OwnerShopStepState extends State<OwnerShopStep> {
 
   bool get _canContinue =>
       _shopName.trim().isNotEmpty && _ownerName.trim().isNotEmpty;
+
+  void _enterCreateMode() => setState(() {
+    _creatingNew = true;
+    _shopName = '';
+    _ownerName = '';
+    _businessType = BusinessType.buffetClassic;
+    _seedTemplate = true;
+    _createdShopId = null;
+    _settingPin = false;
+    _error = '';
+  });
+
+  void _exitCreateMode() => setState(() {
+    _creatingNew = false;
+    _shopName = '';
+    _ownerName = '';
+    _createdShopId = null;
+    _settingPin = false;
+    _error = '';
+  });
+
+  String _iconForBusinessType(BusinessType type) => switch (type) {
+    BusinessType.drinkStall => 'coffee',
+    BusinessType.generalPos => 'pos',
+    BusinessType.buffetClassic => 'buffet',
+    BusinessType.buffetQr => 'qr',
+  };
 
   Future<void> _pair(Future<String> Function() shopId) async {
     setState(() {
@@ -155,7 +183,7 @@ class _OwnerShopStepState extends State<OwnerShopStep> {
     );
   }
 
-  Widget _createForm(BuildContext context) {
+  Widget _createForm(BuildContext context, {required bool showBackToList}) {
     final t = context.tokens;
     final tt = Theme.of(context).textTheme;
     return Column(
@@ -231,7 +259,83 @@ class _OwnerShopStepState extends State<OwnerShopStep> {
             _error = '';
           }),
         ),
+        if (showBackToList) ...[
+          const SizedBox(height: AppDimensions.space2),
+          Btn(
+            key: const ValueKey('back-to-shop-list-btn'),
+            label: '← ย้อนกลับไปเลือกร้านค้า',
+            kind: BtnKind.ghost,
+            block: true,
+            disabled: _busy,
+            onPressed: _exitCreateMode,
+          ),
+        ],
       ],
+    );
+  }
+
+  Widget _shopCard(BuildContext context, OwnedShop shop) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    final radius = BorderRadius.circular(AppDimensions.radiusMd);
+
+    return Material(
+      color: t.surface,
+      borderRadius: radius,
+      child: InkWell(
+        key: ValueKey('use-shop-${shop.id}'),
+        onTap: _busy ? null : () => _pair(() async => shop.id),
+        borderRadius: radius,
+        child: Container(
+          padding: const EdgeInsets.all(AppDimensions.space3_5),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(color: t.line),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: AppDimensions.avatarSm / 2 + 4,
+                backgroundColor: t.primarySoft,
+                child: AppIcon(
+                  _iconForBusinessType(shop.businessType),
+                  size: AppDimensions.iconSm,
+                  color: t.primary,
+                ),
+              ),
+              const SizedBox(width: AppDimensions.space3),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      shop.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: tt.titleSmall?.copyWith(
+                        color: t.ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.space1),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Pill(
+                        key: ValueKey('shop-type-badge-${shop.id}'),
+                        label: shop.businessType.label,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppDimensions.space2),
+              AppIcon('forward', size: AppDimensions.iconSm, color: t.muted),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -289,24 +393,25 @@ class _OwnerShopStepState extends State<OwnerShopStep> {
           );
         }
         final shops = snapshot.data ?? const <OwnedShop>[];
+        final showCreateFlow = shops.isEmpty || _creatingNew;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (shops.isEmpty && _settingPin) ...[
+            if (showCreateFlow && _settingPin) ...[
               const OnboardingHeader(
                 title: 'ขั้นสุดท้าย: ตั้ง PIN',
                 subtitle: 'PIN นี้ใช้เข้าหน้าขายทุกครั้ง',
               ),
               _pinStep(),
-            ] else if (shops.isEmpty) ...[
-              const OnboardingHeader(
-                title: 'สร้างร้านของคุณ',
+            ] else if (showCreateFlow) ...[
+              OnboardingHeader(
+                title: shops.isEmpty ? 'สร้างร้านของคุณ' : 'เพิ่มร้านค้าใหม่',
                 subtitle:
                     'ใช้เวลาไม่ถึง 1 นาที เมนูและโต๊ะตั้งค่าต่อได้ภายหลัง',
               ),
-              _noShopHint(context),
-              _createForm(context),
+              if (shops.isEmpty) _noShopHint(context),
+              _createForm(context, showBackToList: shops.isNotEmpty),
             ] else ...[
               const OnboardingHeader(
                 title: 'เลือกร้านสำหรับเครื่องนี้',
@@ -315,14 +420,16 @@ class _OwnerShopStepState extends State<OwnerShopStep> {
               for (final shop in shops)
                 Padding(
                   padding: const EdgeInsets.only(bottom: AppDimensions.space2),
-                  child: Btn(
-                    key: ValueKey('use-shop-${shop.id}'),
-                    label: 'ใช้เครื่องนี้กับ ${shop.name}',
-                    block: true,
-                    disabled: _busy,
-                    onPressed: () => _pair(() async => shop.id),
-                  ),
+                  child: _shopCard(context, shop),
                 ),
+              const SizedBox(height: AppDimensions.space2),
+              Btn(
+                key: const ValueKey('add-new-shop-btn'),
+                label: '+ เพิ่มร้านค้าใหม่',
+                block: true,
+                disabled: _busy,
+                onPressed: _enterCreateMode,
+              ),
             ],
             if (_error.isNotEmpty) ...[
               const SizedBox(height: AppDimensions.space3),
