@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#EA580C">
+  <meta name="robots" content="noindex, nofollow">
+  <title>สั่งอาหาร — KepToh POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/qr/qr.css">
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+  <script src="/qr/config.js" defer></script>
+  <script type="module" src="/qr/qr.js"></script>
+</head>
+<body>
+  <!-- Loading View -->
+  <div id="loading-view" class="state-screen" aria-busy="true">
+    <div class="state-card">
+      <div class="spinner-ring" aria-hidden="true"></div>
+      <h1 class="state-title">กำลังเปิดเมนูอาหาร...</h1>
+      <p class="state-desc">กรุณารอสักครู่ กำลังเชื่อมต่อกับโต๊ะของคุณ</p>
+    </div>
+  </div>
+
+  <!-- Invalid / Expired / Closed View -->
+  <div id="error-view" class="state-screen hidden" role="alert">
+    <div class="state-card">
+      <div class="state-icon-wrap" aria-hidden="true">
+        <i data-lucide="qr-code" data-fallback="QR" class="icon-lg"></i>
+      </div>
+      <h1 id="error-title" class="state-title">ไม่สามารถสั่งอาหารได้</h1>
+      <p id="error-message" class="state-desc">ไม่พบลิงก์สั่งอาหาร หรือ QR โค้ดนี้หมดอายุแล้ว กรุณาสแกนใหม่หรือติดต่อพนักงาน</p>
+      <button id="error-retry-btn" type="button" class="btn btn-secondary hidden">
+        <i data-lucide="refresh-cw" data-fallback="↻" class="icon-sm"></i>
+        <span>ลองใหม่อีกครั้ง</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Guest QR App -->
+  <div id="app-view" class="app-shell hidden">
+    <!-- Offline / Reconnecting Banner -->
+    <div id="offline-banner" class="offline-banner hidden" role="status" aria-live="polite">
+      <span class="pulse-dot" aria-hidden="true"></span>
+      <span>กำลังเชื่อมต่อใหม่...</span>
+    </div>
+
+    <!-- Demo Mode Banner -->
+    <div id="demo-banner" class="demo-banner hidden">
+      <span>โหมดทดลองใช้งาน (Demo) — ข้อมูลจำลองสำหรับทดสอบหน้าจอ</span>
+    </div>
+
+    <!-- Sticky Header -->
+    <header class="qr-header">
+      <div class="header-inner">
+        <div class="header-top">
+          <div class="shop-meta">
+            <div class="shop-title-row">
+              <span id="table-badge" class="table-badge">โต๊ะ -</span>
+              <h1 id="shop-name" class="shop-name">-</h1>
+            </div>
+            <p id="package-name" class="package-name">-</p>
+          </div>
+          <button id="open-service-btn" type="button" class="service-trigger-btn" aria-label="เรียกบริการ">
+            <i data-lucide="bell-ring" data-fallback="🔔" class="icon-sm"></i>
+            <span>เรียกบริการ</span>
+            <span id="service-active-dot" class="service-dot hidden" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="header-pills">
+          <div id="timer-pill" class="timer-pill" aria-live="off">
+            <i data-lucide="clock" data-fallback="⏱" class="icon-xs"></i>
+            <span id="timer-text" class="tabular-nums">ไม่จำกัดเวลา</span>
+          </div>
+          <button id="nickname-btn" type="button" class="nickname-pill">
+            <i data-lucide="user-round" data-fallback="☺" class="icon-xs"></i>
+            <span id="nickname-label">ตั้งชื่อเล่น</span>
+          </button>
+        </div>
+
+        <div id="cutoff-banner" class="cutoff-banner hidden" role="status">
+          <i data-lucide="alert-circle" data-fallback="!" class="icon-xs"></i>
+          <span id="cutoff-text">หมดเวลาสั่งอาหาร (Last Order)</span>
+        </div>
+
+        <nav class="tab-bar" role="tablist" aria-label="เมนูหลัก">
+          <button id="tab-order" type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="panel-order">
+            <i data-lucide="utensils" data-fallback="🍽" class="icon-xs"></i>
+            <span>สั่งอาหาร</span>
+          </button>
+          <button id="tab-history" type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="panel-history">
+            <i data-lucide="receipt-text" data-fallback="🧾" class="icon-xs"></i>
+            <span>รายการที่สั่งแล้ว</span>
+            <span id="orders-count-badge" class="tab-count hidden tabular-nums">0</span>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="qr-main">
+      <!-- Order Tab Panel -->
+      <section id="panel-order" class="tab-panel" role="tabpanel" aria-labelledby="tab-order">
+        <div id="category-bar" class="category-bar" role="tablist" aria-label="หมวดหมู่อาหาร"></div>
+        <div id="menu-list" class="menu-list"></div>
+      </section>
+
+      <!-- Ordered History Tab Panel -->
+      <section id="panel-history" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-history">
+        <div id="orders-list" class="orders-list"></div>
+      </section>
+    </main>
+
+    <!-- Sticky Shared Cart Bottom Bar -->
+    <div id="cart-bar" class="cart-bar hidden">
+      <div class="cart-bar-inner">
+        <button id="open-cart-btn" type="button" class="cart-bar-btn">
+          <div class="cart-bar-left">
+            <span id="cart-count-badge" class="cart-count-pill tabular-nums">0</span>
+            <div class="cart-bar-copy">
+              <span class="cart-bar-title">ดูตะกร้า / ส่งเข้าครัว</span>
+              <span id="cart-extra-hint" class="cart-bar-sub hidden tabular-nums"></span>
+            </div>
+          </div>
+          <span class="cart-bar-cta">
+            <span>ตรวจสอบ</span>
+            <i data-lucide="chevron-right" data-fallback="›" class="icon-sm"></i>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shared Cart Review Bottom Sheet -->
+  <div id="cart-sheet" class="sheet-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cart-sheet-title">
+    <div class="sheet-backdrop" data-close-sheet="cart-sheet"></div>
+    <div class="sheet-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div>
+          <h2 id="cart-sheet-title" class="sheet-title">ตะกร้าร่วมของโต๊ะ</h2>
+          <p id="cart-sheet-subtitle" class="sheet-subtitle">ทุกคนที่โต๊ะเห็นรายการเดียวกันแบบเรียลไทม์</p>
+        </div>
+        <button type="button" class="icon-close-btn" data-close-sheet="cart-sheet" aria-label="ปิดตะกร้า">
+          <i data-lucide="x" data-fallback="✕" class="icon-sm"></i>
+        </button>
+      </div>
+
+      <div id="cart-sheet-items" class="sheet-body cart-items-list"></div>
+
+      <div class="sheet-footer">
+        <label for="cart-note-input" class="field-label">หมายเหตุถึงครัว (ถ้ามี)</label>
+        <input
+          id="cart-note-input"
+          type="text"
+          maxlength="140"
+          class="text-input"
+          placeholder="เช่น ไม่ใส่ผัก, น้ำซุปเผ็ดน้อย, ขอช้อนเพิ่ม"
+          autocomplete="off"
+        >
+        <div id="cart-total-row" class="cart-total-row hidden">
+          <span>ค่าอาหารเพิ่มเติมนอกบุฟเฟต์</span>
+          <strong id="cart-total-extra" class="tabular-nums">+0 ฿</strong>
+        </div>
+        <button id="cart-submit-btn" type="button" class="btn btn-primary btn-block">
+          <i data-lucide="send" data-fallback="→" class="icon-sm"></i>
+          <span>ยืนยันส่งเข้าครัว</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Service Request Bottom Sheet -->
+  <div id="service-sheet" class="sheet-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="service-sheet-title">
+    <div class="sheet-backdrop" data-close-sheet="service-sheet"></div>
+    <div class="sheet-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div>
+          <h2 id="service-sheet-title" class="sheet-title">เรียกบริการที่โต๊ะ</h2>
+          <p class="sheet-subtitle">กดเลือกบริการที่ต้องการ ระบบจะแจ้งพนักงานทันที</p>
+        </div>
+        <button type="button" class="icon-close-btn" data-close-sheet="service-sheet" aria-label="ปิดหน้าต่างบริการ">
+          <i data-lucide="x" data-fallback="✕" class="icon-sm"></i>
+        </button>
+      </div>
+      <div id="service-grid" class="sheet-body service-grid"></div>
+    </div>
+  </div>
+
+  <!-- Confirm Submit Dialog -->
+  <div id="confirm-modal" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+    <div class="sheet-backdrop" data-close-sheet="confirm-modal"></div>
+    <div class="modal-card">
+      <div class="modal-icon-wrap" aria-hidden="true">
+        <i data-lucide="chef-hat" data-fallback="🍳" class="icon-md"></i>
+      </div>
+      <h2 id="confirm-title" class="modal-title">ยืนยันส่งออเดอร์เข้าครัว?</h2>
+      <p id="confirm-desc" class="modal-desc">ระบบจะส่งรายการอาหารทั้งหมดในตะกร้าเข้าครัวทันที</p>
+      <div class="modal-actions">
+        <button id="confirm-cancel-btn" type="button" class="btn btn-secondary">กลับไปแก้ไข</button>
+        <button id="confirm-ok-btn" type="button" class="btn btn-primary">ยืนยันส่งเลย</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nickname Modal -->
+  <div id="nickname-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="nickname-modal-title">
+    <div class="sheet-backdrop" data-close-sheet="nickname-modal"></div>
+    <div class="modal-card">
+      <h2 id="nickname-modal-title" class="modal-title">ตั้งชื่อเล่นของคุณ</h2>
+      <p class="modal-desc">เพื่อให้เพื่อนร่วมโต๊ะเห็นว่าใครเป็นคนเพิ่มรายการในตะกร้า (ไม่บังคับ)</p>
+      <form id="nickname-form" class="nickname-form">
+        <input
+          id="nickname-input"
+          type="text"
+          maxlength="24"
+          class="text-input"
+          placeholder="เช่น มิน, บอส, พี่เอ"
+          autocomplete="off"
+        >
+        <div class="modal-actions">
+          <button id="nickname-clear-btn" type="button" class="btn btn-secondary">ไม่ระบุชื่อ</button>
+          <button type="submit" class="btn btn-primary">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

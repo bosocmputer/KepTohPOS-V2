@@ -2,6 +2,14 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/qr",
+      "destination": "/qr/index.html"
+    },
+    {
+      "source": "/qr/((?!.*\\.[a-zA-Z0-9]+$).*)",
+      "destination": "/qr/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

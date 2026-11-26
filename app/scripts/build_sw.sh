@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../build/web"
 build_id="${VERCEL_GIT_COMMIT_SHA:-$(date +%s)}"
 assets=$(find . -type f ! -name '*.symbols' ! -name 'sw.js' \
-  ! -path './canvaskit/skwasm*' ! -name '.last_build_id' |
+  ! -path './canvaskit/skwasm*' ! -path './qr/*' ! -name '.last_build_id' |
   sed 's|^\./||' | LC_ALL=C sort |
   awk 'BEGIN{ORS=""} {gsub(/"/, "\\\""); printf "%s\"%s\"", (NR>1?",":""), $0}')
 python3 - "$build_id" "$assets" <<'PY'

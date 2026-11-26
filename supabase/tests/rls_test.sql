@@ -171,10 +171,11 @@ select is(
   'authenticated เรียกได้เฉพาะตัวช่วย RLS ใน private'
 );
 select is(
-  (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  (select coalesce(string_agg(p.proname, ',' order by p.proname), '')
+   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')),
-  0,
-  'anon เรียกฟังก์ชันใน public ไม่ได้'
+  'get_qr_session_state,request_qr_service,submit_qr_cart,update_qr_cart_item',
+  'anon เรียกได้เฉพาะ Buffet QR Guest RPC 4 ตัวใน public'
 );
 
 select * from finish();

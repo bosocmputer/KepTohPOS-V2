@@ -34,4 +34,13 @@ else
 fi
 
 flutter build web --release ${DEFINES[@]+"${DEFINES[@]}"}
+mkdir -p build/web/qr
+python3 - <<'PY' > build/web/qr/config.js
+import json, os
+cfg = {
+    "supabaseUrl": os.environ.get("SUPABASE_URL", ""),
+    "supabaseAnonKey": os.environ.get("SUPABASE_ANON_KEY", ""),
+}
+print(f"window.KEPTOH_QR_CONFIG = {json.dumps(cfg)};")
+PY
 bash scripts/build_sw.sh
