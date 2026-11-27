@@ -13,6 +13,7 @@ PosState _buildNonBuffetState({
   required DateTime now,
   bool generalPosUseTables = false,
   bool withSale = true,
+  List<IngredientItem> ingredients = const <IngredientItem>[],
 }) {
   final dayKey = dkey(now);
   final state = PosState(
@@ -35,8 +36,8 @@ PosState _buildNonBuffetState({
         stock: 30,
       ),
     ],
-    suppliers: const <SupplierItem>[],
-    ingredients: const <IngredientItem>[],
+    suppliers: const <SupplierItem>[SupplierItem(id: 'sup1', name: 'ตลาดสด')],
+    ingredients: ingredients,
     tables: const <DiningTable>[
       DiningTable(id: 't1', name: 'T01', seats: 4, zone: 'โซนหลัก'),
     ],
@@ -417,5 +418,315 @@ void main() {
         expect(find.byKey(const ValueKey('pos-next-bill-btn')), findsOneWidget);
       },
     );
+  });
+
+  group('/#/reports mode-aware stats, columns, and footer', () {
+    testWidgets('drink_stall without ingredients hides buffet columns, shows '
+        'ต้นทุนสินค้า + กำไรสุทธิ, and adapts seg & footer', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final repo = MockPosRepository.fromState(
+        _buildNonBuffetState(
+          businessType: BusinessType.drinkStall,
+          now: fixedNow,
+        ),
+        sessionStaffId: 'st1',
+      );
+      await tester.pumpWidget(
+        KepTohApp(repository: repo, now: fixedNow, initialLocation: '/reports'),
+      );
+      await tester.pumpAndSettle();
+
+      final seg = find.byKey(const ValueKey('reports-col-mode-seg'));
+      expect(
+        find.descendant(of: seg, matching: find.text('กำไร & ต้นทุน')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: seg, matching: find.text('กำไร & Food cost')),
+        findsNothing,
+      );
+
+      final stats = find.byKey(const ValueKey('reports-month-stats'));
+      expect(
+        find.descendant(of: stats, matching: find.text('1 บิล')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: stats, matching: find.textContaining('หัว')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: stats, matching: find.text('ต้นทุนสินค้า')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: stats,
+          matching: find.text('ตามต้นทุนต่อรายการในบิล'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: stats, matching: find.text('ต้นทุนวัตถุดิบ')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: stats, matching: find.text('ซื้อของเข้า')),
+        findsNothing,
+      );
+
+      final table = find.byKey(const ValueKey('daily-report-table'));
+      expect(table, findsOneWidget);
+      for (final col in const <String>[
+        'บิล',
+        'รวมขาย',
+        'ต้นทุนสินค้า',
+        'กำไรขั้นต้น',
+        'ค่าใช้จ่าย',
+        'กำไรสุทธิ',
+      ]) {
+        expect(
+          find.descendant(of: table, matching: find.text(col)),
+          findsOneWidget,
+        );
+      }
+      for (final hiddenCol in const <String>[
+        'หัว',
+        'บุฟเฟต์',
+        'ขายเสริม',
+        'ซื้อเข้า',
+        'ต้นทุนวัตถุดิบ',
+        'ต้นทุนเครื่องดื่ม',
+        'ต้นทุน/หัว',
+        'Food cost',
+      ]) {
+        expect(
+          find.descendant(of: table, matching: find.text(hiddenCol)),
+          findsNothing,
+        );
+      }
+
+      // Switch to profit mode
+      await tester.tap(
+        find.descendant(of: seg, matching: find.text('กำไร & ต้นทุน')),
+      );
+      await tester.pumpAndSettle();
+
+      final profitTable = find.byKey(const ValueKey('daily-report-table'));
+      expect(
+        find.descendant(of: profitTable, matching: find.text('ต้นทุนสินค้า')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: profitTable, matching: find.text('กำไรสุทธิ')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: profitTable, matching: find.text('Food cost')),
+        findsNothing,
+      );
+
+      expect(
+        find.textContaining(
+          'ต้นทุนสินค้าคำนวณจากต้นทุนต่อรายการที่บันทึกไว้ในบิล',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('ซื้อเข้า ≠ ต้นทุน'), findsNothing);
+    });
+
+    testWidgets('general_pos with ingredients combines product + ingredient '
+        'cost in stat card and keeps ingredient columns', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final state = _buildNonBuffetState(
+        businessType: BusinessType.generalPos,
+        now: fixedNow,
+        ingredients: const <IngredientItem>[
+          IngredientItem(
+            id: 'ing1',
+            name: 'ใบชา',
+            unit: 'กก.',
+            supplierId: 'sup1',
+            category: 'วัตถุดิบ',
+            use: 0.1,
+            lastCost: 10000,
+            par: 2,
+          ),
+        ],
+      );
+      final dayKey = dkey(fixedNow);
+      state.initialStock['ing1'] = const StockLot(qty: 5, cost: 10000);
+      state.counts[dayKey] = const <String, double>{'ing1': 4};
+
+      final repo = MockPosRepository.fromState(state, sessionStaffId: 'st1');
+      await tester.pumpWidget(
+        KepTohApp(repository: repo, now: fixedNow, initialLocation: '/reports'),
+      );
+      await tester.pumpAndSettle();
+
+      final seg = find.byKey(const ValueKey('reports-col-mode-seg'));
+      expect(
+        find.descendant(of: seg, matching: find.text('กำไร & ต้นทุน')),
+        findsOneWidget,
+      );
+
+      final stats = find.byKey(const ValueKey('reports-month-stats'));
+      expect(
+        find.descendant(of: stats, matching: find.text('ต้นทุนสินค้า')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: stats, matching: find.textContaining('วัตถุดิบ')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: stats, matching: find.text('ซื้อของเข้า')),
+        findsOneWidget,
+      );
+
+      final table = find.byKey(const ValueKey('daily-report-table'));
+      expect(
+        find.descendant(of: table, matching: find.text('ต้นทุนสินค้า')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: table, matching: find.text('ต้นทุนวัตถุดิบ')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: table, matching: find.text('ซื้อเข้า')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: table, matching: find.text('Food cost')),
+        findsNothing,
+      );
+      expect(find.textContaining('ซื้อเข้า ≠ ต้นทุน'), findsOneWidget);
+    });
+
+    testWidgets('buffetClassic keeps all buffet columns, stats, and labels', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final dayKey = dkey(fixedNow);
+      final state = PosState(
+        startDate: dayKey,
+        shop: const ShopConfig(name: 'ร้านหมูกระทะบุฟเฟต์'),
+        packages: const <PackageItem>[
+          PackageItem(
+            id: 'pk1',
+            name: 'บุฟเฟต์มาตรฐาน',
+            adultPrice: 29900,
+            childPrice: 14900,
+          ),
+        ],
+        addons: <AddonItem>[
+          AddonItem(
+            id: 'ad1',
+            name: 'น้ำอัดลม',
+            category: 'เครื่องดื่ม',
+            price: 3500,
+            cost: 1200,
+            stock: 30,
+          ),
+        ],
+        suppliers: const <SupplierItem>[
+          SupplierItem(id: 'sup1', name: 'ตลาดสด'),
+        ],
+        ingredients: const <IngredientItem>[
+          IngredientItem(
+            id: 'ing1',
+            name: 'หมูสามชั้น',
+            unit: 'กก.',
+            supplierId: 'sup1',
+            category: 'เนื้อสัตว์',
+            use: 0.2,
+            lastCost: 15000,
+            par: 5,
+          ),
+        ],
+        tables: const <DiningTable>[
+          DiningTable(id: 't1', name: 'T01', seats: 4, zone: 'โซนหลัก'),
+        ],
+        staff: const <StaffMember>[
+          StaffMember(id: 'st1', name: 'เจ้าของ', role: 'owner', pin: '1111'),
+        ],
+        payments: const <PaymentMethod>[
+          PaymentMethod(id: 'pm-cash', name: 'เงินสด', type: 'cash'),
+        ],
+        expenseTypes: const <ExpenseType>[
+          ExpenseType(id: 'et1', name: 'ค่าน้ำแข็ง'),
+        ],
+        fixedCosts: const <FixedCostItem>[
+          FixedCostItem(id: 'fc1', name: 'ค่าเช่า', amount: 300000),
+        ],
+      );
+      state.initialStock['ing1'] = const StockLot(qty: 10, cost: 15000);
+      openShift(state, staffId: 'st1', floatAmount: 100000, now: fixedNow);
+      settle(
+        state,
+        state.tables.first,
+        TableTotals(a: 2, ad: <String, int>{'ad1': 1}),
+        state.staff.first,
+        timing: 'before',
+        pkgId: 'pk1',
+        method: state.payments.first,
+        received: 100000,
+        billId: 'b-buf-1',
+        now: fixedNow,
+      );
+      state.counts[dayKey] = const <String, double>{'ing1': 8};
+
+      final repo = MockPosRepository.fromState(state, sessionStaffId: 'st1');
+      await tester.pumpWidget(
+        KepTohApp(repository: repo, now: fixedNow, initialLocation: '/reports'),
+      );
+      await tester.pumpAndSettle();
+
+      final seg = find.byKey(const ValueKey('reports-col-mode-seg'));
+      expect(
+        find.descendant(of: seg, matching: find.text('กำไร & Food cost')),
+        findsOneWidget,
+      );
+
+      final stats = find.byKey(const ValueKey('reports-month-stats'));
+      expect(
+        find.descendant(of: stats, matching: find.text('ต้นทุนวัตถุดิบ')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: stats, matching: find.text('ซื้อของเข้า')),
+        findsOneWidget,
+      );
+
+      final table = find.byKey(const ValueKey('daily-report-table'));
+      for (final col in const <String>[
+        'บิล',
+        'หัว',
+        'บุฟเฟต์',
+        'ขายเสริม',
+        'รวมขาย',
+        'ซื้อเข้า',
+        'ต้นทุนวัตถุดิบ',
+        'ต้นทุนเครื่องดื่ม',
+        'กำไรขั้นต้น',
+        'ค่าใช้จ่าย',
+        'กำไรสุทธิ',
+        'ต้นทุน/หัว',
+        'Food cost',
+      ]) {
+        expect(
+          find.descendant(of: table, matching: find.text(col)),
+          findsOneWidget,
+        );
+      }
+      expect(find.textContaining('ซื้อเข้า ≠ ต้นทุน'), findsOneWidget);
+    });
   });
 }

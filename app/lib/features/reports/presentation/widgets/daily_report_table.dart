@@ -11,13 +11,24 @@ import 'package:flutter/material.dart';
 /// Daily report table with a pinned left `วันที่` column and horizontally
 /// scrollable metric columns (`ReportsView` in `prototype/index.html`).
 class DailyReportTable extends StatelessWidget {
-  const new({required this.report, super.key, this.colMode, this.onDayTap});
+  const new({
+    required this.report,
+    super.key,
+    this.colMode,
+    this.onDayTap,
+    this.isBuffet = true,
+    this.hasIngredients = true,
+  });
 
   final MonthlyReportSummary report;
   final String? colMode;
   final ValueChanged<String>? onDayTap;
+  final bool isBuffet;
+  final bool hasIngredients;
 
   static const double _pinnedColWidth = 200;
+  static const double _pinnedColCompactWidth = 132;
+  static const double _pinnedCompactBp = 500;
   static const double _rowHeight = 48;
 
   Widget _rightCell(double w, Widget child) => SizedBox(
@@ -34,7 +45,13 @@ class DailyReportTable extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final rows = report.reversedDays;
     if (rows.isEmpty) return const Empty(title: 'ไม่มีข้อมูลในเดือนนี้');
-    final cols = buildReportColumns(report, t, colMode);
+    final cols = buildReportColumns(
+      report,
+      t,
+      colMode: colMode,
+      isBuffet: isBuffet,
+      hasIngredients: hasIngredients,
+    );
     final minRightW = cols.fold<double>(0, (a, c) => a + c.width);
     final headStyle = tt.labelSmall?.copyWith(
       color: t.muted,
@@ -63,9 +80,18 @@ class DailyReportTable extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: LayoutBuilder(
           builder: (context, constraints) {
+            final compactPinned = constraints.maxWidth <= _pinnedCompactBp;
+            final pinnedW = compactPinned
+                ? _pinnedColCompactWidth
+                : _pinnedColWidth;
+            final pinnedPad = EdgeInsets.symmetric(
+              horizontal: compactPinned
+                  ? AppDimensions.space2
+                  : AppDimensions.space3,
+            );
             final availRight = math.max<double>(
               0,
-              constraints.maxWidth - _pinnedColWidth,
+              constraints.maxWidth - pinnedW,
             );
             final rightW = math.max<double>(availRight, minRightW);
             final scale = minRightW > 0 ? rightW / minRightW : 1.0;
@@ -74,7 +100,8 @@ class DailyReportTable extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
-                  width: _pinnedColWidth,
+                  key: const ValueKey('daily-report-pinned-col'),
+                  width: pinnedW,
                   decoration: BoxDecoration(
                     border: Border(right: BorderSide(color: t.line)),
                   ),
@@ -85,23 +112,24 @@ class DailyReportTable extends StatelessWidget {
                       Container(
                         height: _rowHeight,
                         color: t.surface2,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppDimensions.space3,
-                        ),
+                        padding: pinnedPad,
                         alignment: Alignment.centerLeft,
                         child: Text('วันที่', style: headStyle),
                       ),
                       for (var i = 0; i < rows.length; i++)
-                        _buildPinnedDateCell(rows[i], i == rows.length - 1, t),
+                        _buildPinnedDateCell(
+                          rows[i],
+                          i == rows.length - 1,
+                          t,
+                          compact: compactPinned,
+                        ),
                       Container(
                         height: _rowHeight,
                         decoration: BoxDecoration(
                           color: t.surface2,
                           border: footBorder,
                         ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppDimensions.space3,
-                        ),
+                        padding: pinnedPad,
                         alignment: Alignment.centerLeft,
                         child: Text('รวม', style: footTextStyle),
                       ),
@@ -171,7 +199,12 @@ class DailyReportTable extends StatelessWidget {
     );
   }
 
-  Widget _buildPinnedDateCell(LedgerDaySummary d, bool isLast, AppTokens t) {
+  Widget _buildPinnedDateCell(
+    LedgerDaySummary d,
+    bool isLast,
+    AppTokens t, {
+    bool compact = false,
+  }) {
     final content = Container(
       height: _rowHeight,
       decoration: BoxDecoration(
@@ -179,22 +212,50 @@ class DailyReportTable extends StatelessWidget {
           bottom: isLast ? BorderSide.none : BorderSide(color: t.line),
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.space3),
-      child: Row(
-        children: [
-          Flexible(
-            child: Text(
-              thDate(d.date),
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: t.ink, fontSize: AppDimensions.fsSm),
-            ),
-          ),
-          if (!d.closed) ...[
-            const SizedBox(width: AppDimensions.space1_5),
-            const Pill(label: 'ยังไม่ปิด', tone: PillTone.orange),
-          ],
-        ],
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? AppDimensions.space2 : AppDimensions.space3,
       ),
+      child: compact && !d.closed
+          ? Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  thDate(d.date),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: t.ink, fontSize: AppDimensions.fsSm),
+                ),
+                Text(
+                  'ยังไม่ปิด',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: t.primaryInk,
+                    fontSize: AppDimensions.fsXs,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    thDate(d.date),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: t.ink,
+                      fontSize: AppDimensions.fsSm,
+                    ),
+                  ),
+                ),
+                if (!d.closed) ...[
+                  const SizedBox(width: AppDimensions.space1_5),
+                  const Pill(label: 'ยังไม่ปิด', tone: PillTone.orange),
+                ],
+              ],
+            ),
     );
     if (onDayTap == null) return content;
     return Material(

@@ -351,142 +351,236 @@ void main() {
     );
   });
 
-  group(
-    'Zero overflow audit on Mobile (390x844) & iPad Portrait (768x1024)',
-    () {
-      const viewports = <(String, Size)>[
-        ('mobile 390x844', Size(390, 844)),
-        ('ipad portrait 768x1024', Size(768, 1024)),
-      ];
+  group('Zero overflow audit on Mobile (390x844) & '
+      'iPad Portrait (768x1024)', () {
+    const viewports = <(String, Size)>[
+      ('mobile 390x844', Size(390, 844)),
+      ('ipad portrait 768x1024', Size(768, 1024)),
+    ];
 
-      for (final (label, size) in viewports) {
-        testWidgets('OwnerShopStep + archive dialog has 0 overflow on $label', (
-          tester,
-        ) async {
-          await tester.binding.setSurfaceSize(size);
-          addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final (label, size) in viewports) {
+      testWidgets('OwnerShopStep + archive dialog has 0 overflow on $label', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-          final session = _FakeSession(const <OwnedShop>[
-            OwnedShop(
-              id: 's1',
-              name: 'ร้านหมูกระทะชื่อยาวมากๆ สาขาสยามสแควร์วัน',
-              businessType: BusinessType.buffetQr,
+        final session = _FakeSession(const <OwnedShop>[
+          OwnedShop(
+            id: 's1',
+            name: 'ร้านหมูกระทะชื่อยาวมากๆ สาขาสยามสแควร์วัน',
+            businessType: BusinessType.buffetQr,
+          ),
+          OwnedShop(
+            id: 's2',
+            name: 'ชาไทยหน้ามอ',
+            businessType: BusinessType.drinkStall,
+          ),
+        ]);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.build(brightness: Brightness.light),
+            home: OnboardingShell(
+              child: OwnerShopStep(session: session, onPaired: (_) {}),
             ),
-            OwnedShop(
-              id: 's2',
-              name: 'ชาไทยหน้ามอ',
-              businessType: BusinessType.drinkStall,
-            ),
-          ]);
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
 
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: AppTheme.build(brightness: Brightness.light),
-              home: OnboardingShell(
-                child: OwnerShopStep(session: session, onPaired: (_) {}),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
+        await tester.tap(find.byKey(const ValueKey('archive-shop-btn-s1')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('archive-shop-dialog')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
 
-          await tester.tap(find.byKey(const ValueKey('archive-shop-btn-s1')));
-          await tester.pumpAndSettle();
-          expect(
-            find.byKey(const ValueKey('archive-shop-dialog')),
-            findsOneWidget,
-          );
-          expect(tester.takeException(), isNull);
-        });
+      testWidgets('SwitchShopDialog has 0 overflow on $label', (tester) async {
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        testWidgets('SwitchShopDialog has 0 overflow on $label', (
-          tester,
-        ) async {
-          await tester.binding.setSurfaceSize(size);
-          addTearDown(() => tester.binding.setSurfaceSize(null));
-
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: AppTheme.build(brightness: Brightness.light),
-              home: Scaffold(
-                body: SwitchShopDialog(
-                  owners: const <StaffMember>[
-                    StaffMember(
-                      id: 'o1',
-                      name: 'พี่ต้อม เจ้าของร้าน',
-                      role: 'owner',
-                      pin: '1111',
-                    ),
-                  ],
-                  onVerifyOwnerPin: (_, _) async => PinSignInResult.invalid,
-                  onSwitchShop: () async {},
-                  onLeaveWithOwnerSignOut: () async {},
-                ),
-              ),
-            ),
-          );
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-        });
-
-        testWidgets('SetupTemplateImportCard has 0 overflow on $label', (
-          tester,
-        ) async {
-          await tester.binding.setSurfaceSize(size);
-          addTearDown(() => tester.binding.setSurfaceSize(null));
-
-          final repo = _loadFullMockRepo(fixedNow);
-
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: AppTheme.build(brightness: Brightness.light),
-              home: Scaffold(
-                body: SingleChildScrollView(
-                  padding: const EdgeInsets.all(AppDimensions.space4),
-                  child: SetupTemplateImportCard(
-                    posState: repo.state,
-                    onImportTemplate:
-                        ({
-                          required businessType,
-                          required includeAddons,
-                          required includePackages,
-                          required includeTables,
-                          required includeQrMenu,
-                        }) async => <String, int>{
-                          'packages': 2,
-                          'addons': 3,
-                          'tables': 0,
-                          'qr_menu_items': 0,
-                          'skipped': 0,
-                        },
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.build(brightness: Brightness.light),
+            home: Scaffold(
+              body: SwitchShopDialog(
+                owners: const <StaffMember>[
+                  StaffMember(
+                    id: 'o1',
+                    name: 'พี่ต้อม เจ้าของร้าน',
+                    role: 'owner',
+                    pin: '1111',
                   ),
+                ],
+                onVerifyOwnerPin: (_, _) async => PinSignInResult.invalid,
+                onSwitchShop: () async {},
+                onLeaveWithOwnerSignOut: () async {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('SetupTemplateImportCard has 0 overflow on $label', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final repo = _loadFullMockRepo(fixedNow);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.build(brightness: Brightness.light),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppDimensions.space4),
+                child: SetupTemplateImportCard(
+                  posState: repo.state,
+                  onImportTemplate:
+                      ({
+                        required businessType,
+                        required includeAddons,
+                        required includePackages,
+                        required includeTables,
+                        required includeQrMenu,
+                      }) async => <String, int>{
+                        'packages': 2,
+                        'addons': 3,
+                        'tables': 0,
+                        'qr_menu_items': 0,
+                        'skipped': 0,
+                      },
                 ),
               ),
             ),
-          );
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-        });
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
 
-        testWidgets('PosPage has 0 overflow on $label', (tester) async {
-          await tester.binding.setSurfaceSize(size);
-          addTearDown(() => tester.binding.setSurfaceSize(null));
+      testWidgets('PosPage has 0 overflow on $label', (tester) async {
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-          final repo = _buildDrinkStallRepo(fixedNow);
+        final repo = _buildDrinkStallRepo(fixedNow);
 
-          await tester.pumpWidget(
-            MaterialApp(
-              theme: AppTheme.build(brightness: Brightness.light),
-              home: Scaffold(
-                body: PosPage(repo: repo, now: fixedNow),
-              ),
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.build(brightness: Brightness.light),
+            home: Scaffold(
+              body: PosPage(repo: repo, now: fixedNow),
             ),
-          );
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-        });
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
 
-        testWidgets('DashboardPage has 0 overflow on $label', (tester) async {
+      testWidgets('DashboardPage has 0 overflow on $label', (tester) async {
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final repo = _loadFullMockRepo(fixedNow);
+
+        await tester.pumpWidget(
+          KepTohApp(
+            repository: repo,
+            now: fixedNow,
+            initialLocation: '/dashboard',
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('dashboard-today-open-banner')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('BillsPage + filter drawer has 0 overflow on $label', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final repo = _loadFullMockRepo(fixedNow);
+
+        await tester.pumpWidget(
+          KepTohApp(repository: repo, now: fixedNow, initialLocation: '/bills'),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.byKey(const ValueKey('bills-filter-btn')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('bills-filter-drawer')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('ReportsPage (drink_stall) has 0 overflow and responsive '
+          'pinned col on $label', (tester) async {
+        await tester.binding.setSurfaceSize(size);
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final repo = _buildDrinkStallRepo(fixedNow)
+          ..update((s) {
+            sellCounterInState(
+              s,
+              billId: 'b-rep-1',
+              items: const <CounterCartItem>[
+                CounterCartItem(
+                  addonId: 'a-tea',
+                  addonName: 'ชาไทยโบราณสูตรเข้มข้นพิเศษ',
+                  basePrice: 4500,
+                  cost: 1500,
+                  qty: 2,
+                ),
+              ],
+              methodId: 'pm-cash',
+              received: 10000,
+              at: fixedNow,
+            );
+          });
+
+        await tester.pumpWidget(
+          KepTohApp(
+            repository: repo,
+            now: fixedNow,
+            initialLocation: '/reports',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('daily-report-table')),
+          findsOneWidget,
+        );
+        final pinnedW = tester
+            .getSize(find.byKey(const ValueKey('daily-report-pinned-col')))
+            .width;
+        expect(pinnedW, size.width <= 500 ? 132.0 : 200.0);
+
+        expect(find.text('ต้นทุนสินค้า'), findsWidgets);
+        expect(find.text('กำไรสุทธิ'), findsOneWidget);
+        expect(find.text('หัว'), findsNothing);
+        expect(find.text('บุฟเฟต์'), findsNothing);
+        expect(find.text('Food cost'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets(
+        'ReportsPage (buffet with unclosed today) has 0 overflow on $label',
+        (tester) async {
           await tester.binding.setSurfaceSize(size);
           addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -496,44 +590,23 @@ void main() {
             KepTohApp(
               repository: repo,
               now: fixedNow,
-              initialLocation: '/dashboard',
+              initialLocation: '/reports',
             ),
           );
           await tester.pumpAndSettle();
+
           expect(
-            find.byKey(const ValueKey('dashboard-today-open-banner')),
+            find.byKey(const ValueKey('daily-report-table')),
             findsOneWidget,
           );
+          final pinnedW = tester
+              .getSize(find.byKey(const ValueKey('daily-report-pinned-col')))
+              .width;
+          expect(pinnedW, size.width <= 500 ? 132.0 : 200.0);
+          expect(find.text('Food cost'), findsOneWidget);
           expect(tester.takeException(), isNull);
-        });
-
-        testWidgets('BillsPage + filter drawer has 0 overflow on $label', (
-          tester,
-        ) async {
-          await tester.binding.setSurfaceSize(size);
-          addTearDown(() => tester.binding.setSurfaceSize(null));
-
-          final repo = _loadFullMockRepo(fixedNow);
-
-          await tester.pumpWidget(
-            KepTohApp(
-              repository: repo,
-              now: fixedNow,
-              initialLocation: '/bills',
-            ),
-          );
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
-
-          await tester.tap(find.byKey(const ValueKey('bills-filter-btn')));
-          await tester.pumpAndSettle();
-          expect(
-            find.byKey(const ValueKey('bills-filter-drawer')),
-            findsOneWidget,
-          );
-          expect(tester.takeException(), isNull);
-        });
-      }
-    },
-  );
+        },
+      );
+    }
+  });
 }

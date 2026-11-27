@@ -35,12 +35,19 @@ Widget _profitText(AppTokens t, double? v) => v == null
 /// Builds metric columns for [DailyReportTable].
 List<ReportColSpec> buildReportColumns(
   MonthlyReportSummary report,
-  AppTokens t, [
+  AppTokens t, {
   String? colMode,
-]) {
+  bool isBuffet = true,
+  bool hasIngredients = true,
+}) {
   final mode = colMode ?? 'all';
   final showSales = mode == 'all' || mode == 'sales';
   final showProfit = mode == 'all' || mode == 'profit';
+  final hideIngredientCols =
+      !isBuffet &&
+      !hasIngredients &&
+      report.totalPurchases == 0 &&
+      report.closedIngCost == 0;
   ReportColSpec col(
     String l,
     double w,
@@ -64,18 +71,20 @@ List<ReportColSpec> buildReportColumns(
 
   return <ReportColSpec>[
     col('บิล', 56, (d) => Text('${d.bills}'), '${report.totalBills}'),
-    col('หัว', 62, (d) => Text('${d.heads}'), '${report.totalHeads}'),
-    if (showSales) ...[
+    if (isBuffet)
+      col('หัว', 62, (d) => Text('${d.heads}'), '${report.totalHeads}'),
+    if (isBuffet && showSales) ...[
       numCol('บุฟเฟต์', 96, (d) => d.buffetNet, report.totalBuffetNet),
       numCol('ขายเสริม', 96, (d) => d.addonNet, report.totalAddonNet),
     ],
     numCol('รวมขาย', 90, (d) => d.net, report.totalNet),
-    if (showSales)
+    if (showSales && !hideIngredientCols)
       numCol('ซื้อเข้า', 80, (d) => d.purchases, report.totalPurchases),
-    numCol('ต้นทุนวัตถุดิบ', 96, (d) => d.ingCost, report.closedIngCost),
+    if (!hideIngredientCols)
+      numCol('ต้นทุนวัตถุดิบ', 96, (d) => d.ingCost, report.closedIngCost),
     if (showProfit)
       numCol(
-        'ต้นทุนเครื่องดื่ม',
+        isBuffet ? 'ต้นทุนเครื่องดื่ม' : 'ต้นทุนสินค้า',
         106,
         (d) => d.addonCost,
         report.closedAddonCost,
@@ -95,7 +104,7 @@ List<ReportColSpec> buildReportColumns(
         fmtBaht(report.closedNetProfit),
       ),
     ],
-    if (showProfit) ...[
+    if (isBuffet && showProfit) ...[
       col(
         'ต้นทุน/หัว',
         76,
@@ -166,6 +175,8 @@ class _ReportsPageState extends State<ReportsPage> {
         final showTax = canSeeSalesTaxTab(repo);
         final taxTab = showTax && _colMode == 'tax';
         final shop = state.posState.shop;
+        final isBuffet = ShopModeProfile.fromShop(shop).useBuffetPackages;
+        final hasIngredients = state.posState.ingredients.isNotEmpty;
         final d = parseKey('${rep.selectedMonth}-01');
         final mDays = DateTime(d.year, d.month + 1, 0).day;
         final divTxt = shop.fixedCostDivisor == 'calendar'
@@ -177,6 +188,16 @@ class _ReportsPageState extends State<ReportsPage> {
             'ปิดยอดแล้ว ${rep.closedDays.length}/${rep.days.length} วัน';
         final hasClosed = rep.closedDays.isNotEmpty;
         final dailyExp = rep.closedSpend - rep.fixedDeducted;
+        final footerNote = !isBuffet && !hasIngredients
+            ? 'ต้นทุนสินค้าคำนวณจากต้นทุนต่อรายการที่บันทึกไว้ในบิล '
+                  '· ค่าใช้จ่าย = รายวัน + '
+                  'ค่าคงที่รายเดือนเฉลี่ย$divTxt '
+                  '(ขายแล้ว ${rep.salesDays} วัน)'
+            : 'ซื้อเข้า ≠ ต้นทุน: ซื้อเข้าคือเงินที่จ่ายออกวันนั้น '
+                  'ส่วนต้นทุนคือมูลค่าวัตถุดิบที่ใช้ไปจริง '
+                  '(ยกมา + ซื้อเข้า − เหลือ) · ค่าใช้จ่าย = รายวัน + '
+                  'ค่าคงที่รายเดือนเฉลี่ย$divTxt '
+                  '(ขายแล้ว ${rep.salesDays} วัน)';
         StatTone pTone(double v) => !hasClosed
             ? StatTone.neutral
             : (v >= 0 ? StatTone.green : StatTone.red);
@@ -208,9 +229,11 @@ class _ReportsPageState extends State<ReportsPage> {
                         value: _colMode,
                         items: [
                           const SegItem(value: 'all', label: 'ทุกคอลัมน์'),
-                          const SegItem(
+                          SegItem(
                             value: 'profit',
-                            label: 'กำไร & Food cost',
+                            label: isBuffet
+                                ? 'กำไร & Food cost'
+                                : 'กำไร & ต้นทุน',
                           ),
                           const SegItem(
                             value: 'sales',
@@ -237,15 +260,33 @@ class _ReportsPageState extends State<ReportsPage> {
                         Stat(
                           label: 'ยอดขายทั้งเดือน',
                           value: baht(rep.totalNet),
-                          sub:
-                              '${rep.totalBills} บิล · '
-                              '${fmt(rep.totalHeads)} หัว',
+                          sub: isBuffet
+                              ? '${rep.totalBills} บิล · '
+                                    '${fmt(rep.totalHeads)} หัว'
+                              : '${rep.totalBills} บิล',
                         ),
-                        Stat(
-                          label: 'ต้นทุนวัตถุดิบ',
-                          value: hasClosed ? baht(rep.closedIngCost) : '–',
-                          sub: 'เครื่องดื่ม ${baht(rep.closedAddonCost)}',
-                        ),
+                        if (isBuffet)
+                          Stat(
+                            label: 'ต้นทุนวัตถุดิบ',
+                            value: hasClosed ? baht(rep.closedIngCost) : '–',
+                            sub: 'เครื่องดื่ม ${baht(rep.closedAddonCost)}',
+                          )
+                        else
+                          Stat(
+                            label: 'ต้นทุนสินค้า',
+                            value: hasClosed
+                                ? baht(
+                                    hasIngredients
+                                        ? rep.closedAddonCost +
+                                              rep.closedIngCost
+                                        : rep.closedAddonCost,
+                                  )
+                                : '–',
+                            sub: hasIngredients
+                                ? 'สินค้า ${baht(rep.closedAddonCost)} · '
+                                      'วัตถุดิบ ${baht(rep.closedIngCost)}'
+                                : 'ตามต้นทุนต่อรายการในบิล',
+                          ),
                         Stat(
                           label: 'กำไรขั้นต้น',
                           value: hasClosed ? baht(rep.closedProfit) : '–',
@@ -262,11 +303,14 @@ class _ReportsPageState extends State<ReportsPage> {
                                 'คงที่ ${baht(rep.fixedDeducted)} / '
                                 '${baht(rep.fixedFullMonth)}',
                           ),
-                        Stat(
-                          label: 'ซื้อของเข้า',
-                          value: baht(rep.totalPurchases),
-                          sub: 'เงินที่จ่ายออกจริง',
-                        ),
+                        if (isBuffet ||
+                            hasIngredients ||
+                            rep.totalPurchases != 0)
+                          Stat(
+                            label: 'ซื้อของเข้า',
+                            value: baht(rep.totalPurchases),
+                            sub: 'เงินที่จ่ายออกจริง',
+                          ),
                       ],
                     ),
                     const SizedBox(height: AppDimensions.space4),
@@ -274,15 +318,13 @@ class _ReportsPageState extends State<ReportsPage> {
                       key: ValueKey('daily-report-table-$_colMode'),
                       report: rep,
                       colMode: _colMode,
+                      isBuffet: isBuffet,
+                      hasIngredients: hasIngredients,
                       onDayTap: widget.onSelectDateForBills,
                     ),
                     const SizedBox(height: AppDimensions.space4),
                     Text(
-                      'ซื้อเข้า ≠ ต้นทุน: ซื้อเข้าคือเงินที่จ่ายออกวันนั้น '
-                      'ส่วนต้นทุนคือมูลค่าวัตถุดิบที่ใช้ไปจริง '
-                      '(ยกมา + ซื้อเข้า − เหลือ) · ค่าใช้จ่าย = รายวัน + '
-                      'ค่าคงที่รายเดือนเฉลี่ย$divTxt '
-                      '(ขายแล้ว ${rep.salesDays} วัน)',
+                      footerNote,
                       style: tt.bodySmall?.copyWith(color: t.muted),
                     ),
                   ],
