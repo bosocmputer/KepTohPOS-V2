@@ -26,6 +26,22 @@ class SetupCrudResult {
   final bool isGuardBlock;
 }
 
+/// Returns display names of addons whose recipe references [ingredientId].
+List<String> ingredientUsedMenuNames(PosState s, String ingredientId) {
+  final addonNameById = <String, String>{
+    for (final a in s.addons) a.id: a.name,
+  };
+  final seen = <String>{};
+  final names = <String>[];
+  for (final r in s.addonRecipes) {
+    if (r.ingredientId != ingredientId) continue;
+    if (seen.add(r.addonId)) {
+      names.add(addonNameById[r.addonId] ?? r.addonId);
+    }
+  }
+  return names;
+}
+
 /// Checks whether deleting [id] in [section] is blocked by relational state
 /// (`guard` in `prototype/index.html:1703-1742`).
 String? checkSetupDeleteGuard(
@@ -48,9 +64,10 @@ String? checkSetupDeleteGuard(
         return 'ยังมีวัตถุดิบที่ผูกกับแหล่งซื้อนี้อยู่ (${used.join(', ')})';
       }
     case 'ingredients':
-      final usedInRecipes = s.addonRecipes.any((r) => r.ingredientId == id);
-      if (usedInRecipes) {
-        return 'ยังมีสูตรเมนูที่ใช้วัตถุดิบนี้อยู่ กรุณาลบออกจากสูตรก่อน';
+      final usedNames = ingredientUsedMenuNames(s, id);
+      if (usedNames.isNotEmpty) {
+        return 'ลบไม่ได้: วัตถุดิบนี้ยังถูกใช้ในสูตรของเมนู '
+            '${usedNames.join(', ')}';
       }
     case 'tables':
       if (s.openTables.containsKey(id)) {

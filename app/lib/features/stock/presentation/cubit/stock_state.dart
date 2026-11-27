@@ -128,7 +128,7 @@ class StockState extends Equatable {
 
   /// All computed [StockBalanceRow]s before search/filter.
   List<StockBalanceRow> get allBalanceRows =>
-      computeStockBalanceRows(posState, ledger);
+      computeStockBalanceRows(posState, ledger, date: selectedDate);
 
   /// Filtered & searched [StockBalanceRow]s for the Balance tab.
   List<StockBalanceRow> get filteredBalanceRows {

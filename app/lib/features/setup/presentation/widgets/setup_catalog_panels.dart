@@ -90,6 +90,13 @@ class SetupCatalogPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = state.posState;
     final profile = ShopModeProfile.fromShop(s.shop);
+    final ingById = <String, IngredientItem>{
+      for (final i in s.ingredients) i.id: i,
+    };
+    final recipesByAddon = <String, List<AddonRecipeItem>>{};
+    for (final r in s.addonRecipes) {
+      (recipesByAddon[r.addonId] ??= <AddonRecipeItem>[]).add(r);
+    }
     return switch (state.activeTab) {
       'packages' => CrudSectionShell<PackageItem>(
         title: 'แพ็กเกจบุฟเฟต์',
@@ -215,8 +222,57 @@ class SetupCatalogPanel extends StatelessWidget {
           ),
           _col('cat', 'หมวด', (a) => a.category),
           _col('price', 'ราคาขาย', (a) => baht(a.price)),
-          _col('cost', 'ต้นทุน/หน่วย', (a) => '฿${fmtQ(a.cost / 100)}'),
-          _col('stock', 'คงเหลือ', (a) => fmt(a.stock)),
+          DataTableCol<AddonItem>(
+            key: 'cost',
+            label: 'ต้นทุน/หน่วย',
+            flex: 2,
+            cellBuilder: (ctx, a) {
+              final recipes = recipesByAddon[a.id] ?? const <AddonRecipeItem>[];
+              final recipeCost = a.stockMode == 'recipe' && recipes.isNotEmpty
+                  ? calcAddonRecipeCostSatang(a, recipes, ingById)
+                  : null;
+              if (recipeCost != null) {
+                return Wrap(
+                  spacing: AppDimensions.space1,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text('฿${fmtQ(recipeCost / 100)}'),
+                    Text(
+                      '(สูตร)',
+                      style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
+                        color: ctx.tokens.muted,
+                        fontSize: AppDimensions.fsXs,
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return Text('฿${fmtQ(a.cost / 100)}');
+            },
+          ),
+          DataTableCol<AddonItem>(
+            key: 'stock',
+            label: 'คงเหลือ',
+            width: 116,
+            cellBuilder: (_, a) {
+              if (a.stockMode == 'none') {
+                return const Pill(label: 'ไม่ตัดสต็อก');
+              }
+              if (a.stockMode == 'recipe') {
+                final cnt =
+                    (recipesByAddon[a.id] ?? const <AddonRecipeItem>[]).length;
+                if (cnt > 0) {
+                  return Pill(tone: PillTone.green, label: 'ตัดตามสูตร ($cnt)');
+                }
+                return Pill(
+                  key: ValueKey('addon-missing-recipe-${a.id}'),
+                  tone: PillTone.orange,
+                  label: 'ยังไม่ผูกสูตร',
+                );
+              }
+              return Text(fmt(a.stock));
+            },
+          ),
           DataTableCol(
             key: 'active',
             label: 'สถานะขาย',

@@ -164,68 +164,97 @@ class DashboardPage extends StatelessWidget {
                       ],
                     ),
                   ] else ...[
-                    StatsGroup(
-                      key: const ValueKey('dashboard-primary-stats'),
-                      children: [
-                        Stat(
-                          label: 'ยอดขายรวม',
-                          value: baht(sum.net),
-                          sub: sum.bills > 0
-                              ? 'เฉลี่ย ${baht(sum.net / sum.bills)} / บิล'
-                              : 'ยอดขายก่อน VAT',
-                        ),
-                        Stat(
-                          label: 'จำนวนบิล',
-                          value: '${fmt(sum.bills)} บิล',
-                          sub: '${sum.salesDays} วันที่มียอดขาย',
-                        ),
-                        Stat(
-                          label: 'ต้นทุนสินค้า',
-                          value: closed.isNotEmpty
-                              ? baht(
-                                  hasIngredients
-                                      ? sum.addonCost + sum.ingCost
-                                      : sum.addonCost,
-                                )
-                              : '–',
-                          sub: hasIngredients
-                              ? 'สินค้า ${baht(sum.addonCost)} · '
-                                    'วัตถุดิบ ${baht(sum.ingCost)}'
-                              : costPct,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppDimensions.space4),
-                    StatsGroup(
-                      key: const ValueKey('dashboard-secondary-stats'),
-                      children: [
-                        Stat(
-                          label: 'กำไรขั้นต้น',
-                          value: closed.isNotEmpty ? baht(sum.profit) : '–',
-                          tone: closed.isEmpty
-                              ? StatTone.neutral
-                              : (sum.profit >= 0
-                                    ? StatTone.green
-                                    : StatTone.red),
-                          sub: '${closed.length} วันที่ปิดยอดแล้ว',
-                        ),
-                        if (showNet)
-                          Stat(
-                            label: 'กำไรสุทธิ (ประมาณ)',
-                            value: closed.isNotEmpty
-                                ? baht(sum.netProfit)
-                                : '–',
-                            tone: closed.isEmpty
-                                ? StatTone.neutral
-                                : (sum.netProfit >= 0
-                                      ? StatTone.green
-                                      : StatTone.red),
-                            sub:
-                                'รายวัน ${baht(dailyExp)} · '
-                                'คงที่ ${baht(sum.fixedDeducted)} / '
-                                '${baht(sum.fixedFullMonth)}',
-                          ),
-                      ],
+                    Builder(
+                      builder: (context) {
+                        final hasProfitData = sum.hasProfitData;
+                        final counterCost = hasIngredients
+                            ? sum.addonCost + sum.ingCost + sum.recipeCost
+                            : sum.addonCost;
+                        final costSub = !hasIngredients
+                            ? costPct
+                            : sum.hasEstimatedDays && closed.isEmpty
+                            ? 'สินค้า ${baht(sum.addonCost)} · '
+                                  'สูตร (ประมาณการ) ${baht(sum.recipeCost)}'
+                            : sum.hasEstimatedDays
+                            ? 'สินค้า ${baht(sum.addonCost)} · '
+                                  'วัตถุดิบ ${baht(sum.ingCost)} · '
+                                  'สูตร (ประมาณ) ${baht(sum.recipeCost)}'
+                            : 'สินค้า ${baht(sum.addonCost)} · '
+                                  'วัตถุดิบ ${baht(sum.ingCost)}';
+                        final profitSub = sum.hasEstimatedDays
+                            ? (closed.isEmpty
+                                  ? 'ประมาณการจากสูตร · รอนับของจริง '
+                                        '(${sum.estimatedDaysCount} วัน)'
+                                  : 'ปิดยอดแล้ว ${closed.length} วัน · '
+                                        'ประมาณการจากสูตร '
+                                        '${sum.estimatedDaysCount} วัน')
+                            : '${closed.length} วันที่ปิดยอดแล้ว';
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            StatsGroup(
+                              key: const ValueKey('dashboard-primary-stats'),
+                              children: [
+                                Stat(
+                                  label: 'ยอดขายรวม',
+                                  value: baht(sum.net),
+                                  sub: sum.bills > 0
+                                      ? 'เฉลี่ย ${baht(sum.net / sum.bills)} / บิล'
+                                      : 'ยอดขายก่อน VAT',
+                                ),
+                                Stat(
+                                  label: 'จำนวนบิล',
+                                  value: '${fmt(sum.bills)} บิล',
+                                  sub: '${sum.salesDays} วันที่มียอดขาย',
+                                ),
+                                Stat(
+                                  label: sum.hasEstimatedDays && closed.isEmpty
+                                      ? 'ต้นทุนสินค้า (ประมาณ)'
+                                      : 'ต้นทุนสินค้า',
+                                  value: hasProfitData
+                                      ? baht(counterCost)
+                                      : '–',
+                                  sub: costSub,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: AppDimensions.space4),
+                            StatsGroup(
+                              key: const ValueKey('dashboard-secondary-stats'),
+                              children: [
+                                Stat(
+                                  label: sum.hasEstimatedDays
+                                      ? 'กำไรขั้นต้น (ประมาณ)'
+                                      : 'กำไรขั้นต้น',
+                                  value: hasProfitData ? baht(sum.profit) : '–',
+                                  tone: !hasProfitData
+                                      ? StatTone.neutral
+                                      : (sum.profit >= 0
+                                            ? StatTone.green
+                                            : StatTone.red),
+                                  sub: profitSub,
+                                ),
+                                if (showNet)
+                                  Stat(
+                                    label: 'กำไรสุทธิ (ประมาณ)',
+                                    value: hasProfitData
+                                        ? baht(sum.netProfit)
+                                        : '–',
+                                    tone: !hasProfitData
+                                        ? StatTone.neutral
+                                        : (sum.netProfit >= 0
+                                              ? StatTone.green
+                                              : StatTone.red),
+                                    sub:
+                                        'รายวัน ${baht(dailyExp)} · '
+                                        'คงที่ ${baht(sum.fixedDeducted)} / '
+                                        '${baht(sum.fixedFullMonth)}',
+                                  ),
+                              ],
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                   const SizedBox(height: AppDimensions.space4),

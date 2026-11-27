@@ -69,6 +69,8 @@ class DashboardSummary {
     this.fixedDeducted = 0,
     this.fixedFullMonth = 0,
     this.salesDays = 0,
+    this.recipeCost = 0,
+    this.estimatedDaysCount = 0,
   });
 
   final String range;
@@ -82,6 +84,8 @@ class DashboardSummary {
   final double avgHeadsPerDay;
   final double ingCost;
   final double addonCost;
+  final double recipeCost;
+  final int estimatedDaysCount;
   final double profit;
   final double netProfit;
   final double spend;
@@ -98,6 +102,9 @@ class DashboardSummary {
   final double fixedDeducted;
   final double fixedFullMonth;
   final int salesDays;
+
+  bool get hasEstimatedDays => estimatedDaysCount > 0;
+  bool get hasProfitData => closedDays.isNotEmpty || hasEstimatedDays;
 
   String get field => showNetProfit ? 'netProfit' : 'profit';
   String get fieldName => showNetProfit ? 'กำไรสุทธิ' : 'กำไรขั้นต้น';
@@ -132,14 +139,22 @@ DashboardSummary computeDashboardSummary(
   }
 
   final closed = days.where((d) => d.closed).toList();
+  final estimatedDays = days
+      .where((d) => !d.closed && d.hasEstimatedRecipeProfit)
+      .toList();
+  final profitDays = <LedgerDaySummary>[...closed, ...estimatedDays];
   final net = days.fold<double>(0, (a, d) => a + d.net);
   final bills = days.fold<int>(0, (a, d) => a + d.bills);
   final heads = days.fold<int>(0, (a, d) => a + d.heads);
   final ingCost = closed.fold<double>(0, (a, d) => a + (d.ingCost ?? 0));
-  final addonCost = closed.fold<double>(0, (a, d) => a + d.addonCost);
-  final profit = closed.fold<double>(0, (a, d) => a + (d.profit ?? 0));
-  final netProfit = closed.fold<double>(0, (a, d) => a + (d.netProfit ?? 0));
-  final spend = closed.fold<double>(0, (a, d) => a + d.expenses + d.fixed);
+  final recipeCost = estimatedDays.fold<double>(0, (a, d) => a + d.recipeCost);
+  final addonCost = profitDays.fold<double>(0, (a, d) => a + d.addonCost);
+  final profit = profitDays.fold<double>(0, (a, d) => a + (d.profit ?? 0));
+  final netProfit = profitDays.fold<double>(
+    0,
+    (a, d) => a + (d.netProfit ?? 0),
+  );
+  final spend = profitDays.fold<double>(0, (a, d) => a + d.expenses + d.fixed);
   final cHeadsW = closed.fold<double>(0, (a, d) => a + d.headsW);
   final cBuffet = closed.fold<double>(0, (a, d) => a + d.buffetNet);
   final todayOpen = days.any((d) => d.isToday && !d.closed);
@@ -213,9 +228,9 @@ DashboardSummary computeDashboardSummary(
 
   LedgerDaySummary? bestDay;
   LedgerDaySummary? worstDay;
-  if (closed.isNotEmpty) {
-    bestDay = closed.reduce((a, b) => valOf(b) > valOf(a) ? b : a);
-    worstDay = closed.reduce((a, b) => valOf(b) < valOf(a) ? b : a);
+  if (profitDays.isNotEmpty) {
+    bestDay = profitDays.reduce((a, b) => valOf(b) > valOf(a) ? b : a);
+    worstDay = profitDays.reduce((a, b) => valOf(b) < valOf(a) ? b : a);
   }
 
   return DashboardSummary(
@@ -230,6 +245,8 @@ DashboardSummary computeDashboardSummary(
     avgHeadsPerDay: days.isNotEmpty ? heads / days.length : 0,
     ingCost: ingCost,
     addonCost: addonCost,
+    recipeCost: recipeCost,
+    estimatedDaysCount: estimatedDays.length,
     profit: profit,
     netProfit: netProfit,
     spend: spend,
@@ -243,7 +260,7 @@ DashboardSummary computeDashboardSummary(
     worstDay: worstDay,
     ingredientShares: ingredientShares,
     addonSales: addonSales,
-    fixedDeducted: closed.fold<double>(0, (a, d) => a + d.fixed),
+    fixedDeducted: profitDays.fold<double>(0, (a, d) => a + d.fixed),
     fixedFullMonth: s.fixedCosts
         .where((x) => x.active)
         .fold<double>(0, (a, x) => a + x.amount),

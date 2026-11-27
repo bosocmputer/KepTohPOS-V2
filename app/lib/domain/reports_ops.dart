@@ -30,6 +30,8 @@ class MonthlyReportSummary {
     this.fixedDeducted = 0,
     this.fixedFullMonth = 0,
     this.salesDays = 0,
+    this.estimatedRecipeCost = 0,
+    this.estimatedDaysCount = 0,
   });
 
   final List<String> availableMonths;
@@ -46,6 +48,8 @@ class MonthlyReportSummary {
   final double totalPurchases;
   final double closedIngCost;
   final double closedAddonCost;
+  final double estimatedRecipeCost;
+  final int estimatedDaysCount;
   final double closedProfit;
   final double closedSpend;
   final double closedNetProfit;
@@ -56,6 +60,9 @@ class MonthlyReportSummary {
   final double fixedDeducted;
   final double fixedFullMonth;
   final int salesDays;
+
+  bool get hasEstimatedDays => estimatedDaysCount > 0;
+  bool get hasProfitData => closedDays.isNotEmpty || hasEstimatedDays;
 }
 
 /// Computes `MonthlyReportSummary` for [month] (`YYYY-MM`), defaulting to the
@@ -76,6 +83,10 @@ MonthlyReportSummary computeMonthlyReport(
             : dkey(DateTime.now()).substring(0, 7));
   final days = ledger.days.where((d) => d.date.startsWith(selected)).toList();
   final closed = days.where((d) => d.closed).toList();
+  final estimated = days
+      .where((d) => !d.closed && d.hasEstimatedRecipeProfit)
+      .toList();
+  final profitDays = <LedgerDaySummary>[...closed, ...estimated];
 
   final totalBills = days.fold<int>(0, (a, d) => a + d.bills);
   final totalHeads = days.fold<int>(0, (a, d) => a + d.heads);
@@ -85,19 +96,26 @@ MonthlyReportSummary computeMonthlyReport(
   final totalPurchases = days.fold<double>(0, (a, d) => a + d.purchases);
 
   final closedIngCost = closed.fold<double>(0, (a, d) => a + (d.ingCost ?? 0));
-  final closedAddonCost = closed.fold<double>(0, (a, d) => a + d.addonCost);
-  final closedProfit = closed.fold<double>(0, (a, d) => a + (d.profit ?? 0));
-  final closedSpend = closed.fold<double>(
+  final estimatedRecipeCost = estimated.fold<double>(
+    0,
+    (a, d) => a + d.recipeCost,
+  );
+  final closedAddonCost = profitDays.fold<double>(0, (a, d) => a + d.addonCost);
+  final closedProfit = profitDays.fold<double>(
+    0,
+    (a, d) => a + (d.profit ?? 0),
+  );
+  final closedSpend = profitDays.fold<double>(
     0,
     (a, d) => a + d.expenses + d.fixed,
   );
-  final closedNetProfit = closed.fold<double>(
+  final closedNetProfit = profitDays.fold<double>(
     0,
     (a, d) => a + (d.netProfit ?? 0),
   );
   final closedHeadsW = closed.fold<double>(0, (a, d) => a + d.headsW);
   final closedBuffetNet = closed.fold<double>(0, (a, d) => a + d.buffetNet);
-  final fixedDeducted = closed.fold<double>(0, (a, d) => a + d.fixed);
+  final fixedDeducted = profitDays.fold<double>(0, (a, d) => a + d.fixed);
   final fixedFullMonth = s.fixedCosts
       .where((x) => x.active)
       .fold<double>(0, (a, x) => a + x.amount);
@@ -118,6 +136,8 @@ MonthlyReportSummary computeMonthlyReport(
     totalPurchases: totalPurchases,
     closedIngCost: closedIngCost,
     closedAddonCost: closedAddonCost,
+    estimatedRecipeCost: estimatedRecipeCost,
+    estimatedDaysCount: estimated.length,
     closedProfit: closedProfit,
     closedSpend: closedSpend,
     closedNetProfit: closedNetProfit,

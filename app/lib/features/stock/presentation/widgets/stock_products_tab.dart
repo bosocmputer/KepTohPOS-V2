@@ -89,7 +89,12 @@ class _StockProductsTabState extends State<StockProductsTab> {
     final cubit = context.read<StockCubit>();
     final canManage = widget.staff.role != 'cashier';
 
-    final activeAddons = state.posState.addons.where((a) => a.active).toList();
+    final activeAddons = state.posState.addons
+        .where((a) => a.active && a.stockMode == 'tracked')
+        .toList();
+    final hiddenNonTracked = state.posState.addons
+        .where((a) => a.active && a.stockMode != 'tracked')
+        .length;
     final lowCount = activeAddons
         .where((a) => a.stock > 0 && a.stock <= _kLowStockThreshold)
         .length;
@@ -141,6 +146,41 @@ class _StockProductsTabState extends State<StockProductsTab> {
                       ),
                     ],
                   ),
+                  if (hiddenNonTracked > 0) ...[
+                    const SizedBox(height: AppDimensions.space3),
+                    Container(
+                      key: const ValueKey('stock-products-non-tracked-hint'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDimensions.space3_5,
+                        vertical: AppDimensions.space2_5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: t.surface2,
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radiusMd,
+                        ),
+                        border: Border.all(color: t.line),
+                      ),
+                      child: Row(
+                        children: [
+                          AppIcon(
+                            'info',
+                            size: AppDimensions.iconSm,
+                            color: t.muted,
+                          ),
+                          const SizedBox(width: AppDimensions.space2),
+                          Expanded(
+                            child: Text(
+                              'เมนูชง/ทำสด $hiddenNonTracked รายการ '
+                              'ตัดสต็อกผ่านวัตถุดิบหรือไม่ได้นับชิ้น',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: t.muted),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: AppDimensions.space4),
                   _ProductsFilterBar(
                     isMobile: isMobile,

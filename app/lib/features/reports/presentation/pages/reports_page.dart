@@ -81,7 +81,17 @@ List<ReportColSpec> buildReportColumns(
     if (showSales && !hideIngredientCols)
       numCol('ซื้อเข้า', 80, (d) => d.purchases, report.totalPurchases),
     if (!hideIngredientCols)
-      numCol('ต้นทุนวัตถุดิบ', 96, (d) => d.ingCost, report.closedIngCost),
+      col(
+        'ต้นทุนวัตถุดิบ',
+        96,
+        (d) => Text(
+          d.ingCost == null && d.hasEstimatedRecipeProfit
+              ? '~${fmtBaht(d.recipeCost)}'
+              : fmtBaht(d.ingCost),
+          style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+        ),
+        fmtBaht(report.closedIngCost + report.estimatedRecipeCost),
+      ),
     if (showProfit)
       numCol(
         isBuffet ? 'ต้นทุนเครื่องดื่ม' : 'ต้นทุนสินค้า',
@@ -184,9 +194,15 @@ class _ReportsPageState extends State<ReportsPage> {
             : 'ต่อวันที่เปิดร้าน (${shop.openDaysPerMonth} วัน)';
         final partialFixed =
             rep.showNetProfit && rep.fixedDeducted + 0.01 < rep.fixedFullMonth;
-        final closedLbl =
-            'ปิดยอดแล้ว ${rep.closedDays.length}/${rep.days.length} วัน';
+        final closedLbl = rep.hasEstimatedDays
+            ? (rep.closedDays.isEmpty
+                  ? 'ประมาณการจากสูตร · รอนับของจริง '
+                        '(${rep.estimatedDaysCount} วัน)'
+                  : 'ปิดยอดแล้ว ${rep.closedDays.length}/${rep.days.length} วัน '
+                        '· ประมาณการจากสูตร ${rep.estimatedDaysCount} วัน')
+            : 'ปิดยอดแล้ว ${rep.closedDays.length}/${rep.days.length} วัน';
         final hasClosed = rep.closedDays.isNotEmpty;
+        final hasProfitData = rep.hasProfitData;
         final dailyExp = rep.closedSpend - rep.fixedDeducted;
         final footerNote = !isBuffet && !hasIngredients
             ? 'ต้นทุนสินค้าคำนวณจากต้นทุนต่อรายการที่บันทึกไว้ในบิล '
@@ -198,7 +214,7 @@ class _ReportsPageState extends State<ReportsPage> {
                   '(ยกมา + ซื้อเข้า − เหลือ) · ค่าใช้จ่าย = รายวัน + '
                   'ค่าคงที่รายเดือนเฉลี่ย$divTxt '
                   '(ขายแล้ว ${rep.salesDays} วัน)';
-        StatTone pTone(double v) => !hasClosed
+        StatTone pTone(double v) => !(isBuffet ? hasClosed : hasProfitData)
             ? StatTone.neutral
             : (v >= 0 ? StatTone.green : StatTone.red);
 
@@ -273,30 +289,48 @@ class _ReportsPageState extends State<ReportsPage> {
                           )
                         else
                           Stat(
-                            label: 'ต้นทุนสินค้า',
-                            value: hasClosed
+                            label: rep.hasEstimatedDays && !hasClosed
+                                ? 'ต้นทุนสินค้า (ประมาณ)'
+                                : 'ต้นทุนสินค้า',
+                            value: hasProfitData
                                 ? baht(
                                     hasIngredients
                                         ? rep.closedAddonCost +
-                                              rep.closedIngCost
+                                              rep.closedIngCost +
+                                              rep.estimatedRecipeCost
                                         : rep.closedAddonCost,
                                   )
                                 : '–',
-                            sub: hasIngredients
+                            sub: !hasIngredients
+                                ? 'ตามต้นทุนต่อรายการในบิล'
+                                : rep.hasEstimatedDays && !hasClosed
                                 ? 'สินค้า ${baht(rep.closedAddonCost)} · '
-                                      'วัตถุดิบ ${baht(rep.closedIngCost)}'
-                                : 'ตามต้นทุนต่อรายการในบิล',
+                                      'สูตร (ประมาณ) '
+                                      '${baht(rep.estimatedRecipeCost)}'
+                                : rep.hasEstimatedDays
+                                ? 'สินค้า ${baht(rep.closedAddonCost)} · '
+                                      'วัตถุดิบ ${baht(rep.closedIngCost)} · '
+                                      'สูตร (ประมาณ) '
+                                      '${baht(rep.estimatedRecipeCost)}'
+                                : 'สินค้า ${baht(rep.closedAddonCost)} · '
+                                      'วัตถุดิบ ${baht(rep.closedIngCost)}',
                           ),
                         Stat(
-                          label: 'กำไรขั้นต้น',
-                          value: hasClosed ? baht(rep.closedProfit) : '–',
+                          label: !isBuffet && rep.hasEstimatedDays
+                              ? 'กำไรขั้นต้น (ประมาณ)'
+                              : 'กำไรขั้นต้น',
+                          value: (isBuffet ? hasClosed : hasProfitData)
+                              ? baht(rep.closedProfit)
+                              : '–',
                           tone: pTone(rep.closedProfit),
                           sub: closedLbl,
                         ),
                         if (rep.showNetProfit)
                           Stat(
                             label: 'กำไรสุทธิ (ประมาณ)',
-                            value: hasClosed ? baht(rep.closedNetProfit) : '–',
+                            value: (isBuffet ? hasClosed : hasProfitData)
+                                ? baht(rep.closedNetProfit)
+                                : '–',
                             tone: pTone(rep.closedNetProfit),
                             sub:
                                 'รายวัน ${baht(dailyExp)} · '

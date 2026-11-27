@@ -300,6 +300,60 @@ class SetupCubit extends Cubit<SetupState> {
   Future<SetupCrudResult> upsertAddon(AddonItem item) =>
       _run(_repository.saveAddon(item));
 
+  /// Replaces the Bill-of-Materials recipe items for [addonId].
+  Future<SetupCrudResult> saveAddonRecipe({
+    required String addonId,
+    required List<AddonRecipeItem> items,
+  }) async {
+    emit(
+      state.copyWith(
+        status: SetupStatus.saving,
+        errorMessage: '',
+        guardModalMessage: '',
+      ),
+    );
+    try {
+      await _repository.saveAddonRecipe(addonId: addonId, items: items);
+      const res = SetupCrudResult.success('บันทึกสูตรวัตถุดิบเรียบร้อย');
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.ready,
+            toastMessage: res.message,
+          ),
+        );
+      }
+      return res;
+    } on PosCommandException catch (e) {
+      final res = SetupCrudResult.failure(e.message);
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.error,
+            errorMessage: e.message,
+          ),
+        );
+      }
+      return res;
+    } on Object {
+      const res = SetupCrudResult.failure(
+        'ไม่สามารถบันทึกสูตรวัตถุดิบได้ กรุณาลองใหม่',
+      );
+      if (!isClosed) {
+        emit(
+          state.copyWith(
+            posState: _repository.state,
+            status: SetupStatus.error,
+            errorMessage: res.message,
+          ),
+        );
+      }
+      return res;
+    }
+  }
+
   /// Toggles active status on an [AddonItem].
   Future<SetupCrudResult> toggleAddonActive(
     AddonItem item, {
@@ -576,15 +630,41 @@ class SetupCubit extends Cubit<SetupState> {
     required String section,
     required String id,
     String? currentStaffId,
-  }) => section == 'qrMenu'
-      ? deleteQrMenuItem(id)
-      : _run(
-          _repository.deleteSetupItem(
-            section: section,
-            id: id,
-            currentStaffId: currentStaffId,
-          ),
-        );
+  }) async {
+    if (section == 'qrMenu') return await deleteQrMenuItem(id);
+    if (section == 'ingredients') {
+      final usedNames = ingredientUsedMenuNames(state.posState, id);
+      if (usedNames.isNotEmpty) {
+        final msg =
+            'ลบไม่ได้: วัตถุดิบนี้ยังถูกใช้ในสูตรของเมนู '
+            '${usedNames.join(', ')}';
+        emit(state.copyWith(guardModalMessage: msg));
+        return SetupCrudResult.failure(msg, guard: true);
+      }
+    }
+    final res = await _run(
+      _repository.deleteSetupItem(
+        section: section,
+        id: id,
+        currentStaffId: currentStaffId,
+      ),
+    );
+    if (section == 'ingredients' &&
+        !res.ok &&
+        !res.isGuardBlock &&
+        (res.message.contains('23503') ||
+            res.message.contains('ใช้ข้อมูลนี้อยู่'))) {
+      final usedNames = ingredientUsedMenuNames(state.posState, id);
+      final msg = usedNames.isNotEmpty
+          ? 'ลบไม่ได้: วัตถุดิบนี้ยังถูกใช้ในสูตรของเมนู '
+                '${usedNames.join(', ')}'
+          : 'ลบไม่ได้: วัตถุดิบนี้ยังถูกใช้ในสูตรของเมนูอยู่ '
+                'กรุณาลบออกจากสูตรก่อน';
+      emit(state.copyWith(errorMessage: '', guardModalMessage: msg));
+      return SetupCrudResult.failure(msg, guard: true);
+    }
+    return res;
+  }
 
   /// Resets 30-day demo transactions while preserving catalog setup.
   Future<SetupCrudResult> resetDemoTransactions() =>

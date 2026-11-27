@@ -132,9 +132,16 @@ class DashboardHeroSection extends StatelessWidget {
                     label: 'วันนี้ยังไม่ปิดยอด',
                     tone: PillTone.orange,
                   );
+                  final todayEstimated = summary.days.any(
+                    (d) => d.isToday && d.hasEstimatedRecipeProfit,
+                  );
                   final desc = Text(
-                    'วันนี้ยังไม่ได้นับของเหลือ '
-                    'กำไรของวันนี้จึงยังไม่รวมในตัวเลขด้านล่าง',
+                    todayEstimated
+                        ? 'วันนี้ยังไม่ได้นับของเหลือ '
+                              'ตัวเลขวันนี้แสดงกำไรประมาณการจากสูตร '
+                              '· รอนับของจริง'
+                        : 'วันนี้ยังไม่ได้นับของเหลือ '
+                              'กำไรของวันนี้จึงยังไม่รวมในตัวเลขด้านล่าง',
                     style: tt.bodyMedium?.copyWith(color: t.ink),
                   );
                   if (constraints.maxWidth < 520) {

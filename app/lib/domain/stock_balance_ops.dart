@@ -130,6 +130,9 @@ class StockBalanceRow {
     required this.val,
     required this.need,
     required this.status,
+    this.recipeUsed = 0,
+    this.theoreticalClosing = 0,
+    this.variance,
   });
 
   final IngredientItem ing;
@@ -141,12 +144,27 @@ class StockBalanceRow {
   final double val;
   final double need;
   final StockStatus status;
+  final double recipeUsed;
+  final double theoreticalClosing;
+  final double? variance;
 }
 
 /// Computes [StockBalanceRow]s for all ingredients in [s] using [ledger] and
-/// `s.shop.costMethod` (`'avg'` vs `'last'`).
-List<StockBalanceRow> computeStockBalanceRows(PosState s, LedgerResult ledger) {
+/// `s.shop.costMethod` (`'avg'` vs `'last'`), enriched with BOM [date] usage.
+List<StockBalanceRow> computeStockBalanceRows(
+  PosState s,
+  LedgerResult ledger, {
+  String? date,
+}) {
   final useLast = s.shop.costMethod == 'last';
+  final day = date != null
+      ? ledger.byDate[date]
+      : (ledger.days.isNotEmpty ? ledger.days.last : null);
+  final dayRowByIng = <String, IngredientDayRow>{
+    if (day != null)
+      for (final r in day.rows) r.ing.id: r,
+  };
+
   return s.ingredients.map((ing) {
     final c = ledger.current[ing.id];
     final qty = c != null ? c.qty : 0.0;
@@ -163,6 +181,7 @@ List<StockBalanceRow> computeStockBalanceRows(PosState s, LedgerResult ledger) {
             .map((sup) => sup.name)
             .firstOrNull ??
         '-';
+    final dr = dayRowByIng[ing.id];
     return StockBalanceRow(
       ing: ing,
       supplierName: supplierName,
@@ -173,6 +192,9 @@ List<StockBalanceRow> computeStockBalanceRows(PosState s, LedgerResult ledger) {
       val: val,
       need: need,
       status: status,
+      recipeUsed: dr?.recipeUsed ?? 0.0,
+      theoreticalClosing: dr?.theoreticalClosing ?? qty,
+      variance: dr?.variance,
     );
   }).toList();
 }

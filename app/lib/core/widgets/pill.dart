@@ -55,12 +55,16 @@ class Pill extends StatelessWidget {
               child: child!,
             )
           else if (label != null)
-            Text(
-              label!,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: fg,
-                fontSize: AppDimensions.fsXs,
-                fontWeight: FontWeight.w600,
+            Flexible(
+              child: Text(
+                label!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: fg,
+                  fontSize: AppDimensions.fsXs,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
         ],
