@@ -14,7 +14,7 @@ class StockCubit extends Cubit<StockState> {
     this._repository, {
     DateTime? now,
     DateTime Function()? clock,
-    String initialTab = 'count',
+    String? initialTab,
   }) : _clock = clock ?? (now != null ? () => now : DateTime.now),
        super(
          _initialState(
@@ -33,17 +33,19 @@ class StockCubit extends Cubit<StockState> {
   static StockState _initialState(
     PosRepository repo,
     DateTime now,
-    String initialTab,
+    String? initialTab,
   ) {
     final s = repo.state;
     final today = businessDayKey(now, s.shop.dayCutoffMinutes);
     final ledger = computeLedger(s, today: today);
+    final resolvedTab =
+        initialTab ?? (StockState.isProductsOnly(s) ? 'products' : 'count');
     return StockState(
       posState: s,
       ledger: ledger,
       todayDate: today,
       selectedDate: today,
-      activeTab: initialTab,
+      activeTab: resolvedTab,
       showCosts: repo.canReadCosts,
     );
   }
@@ -51,17 +53,25 @@ class StockCubit extends Cubit<StockState> {
   void _onRepositoryUpdated(PosState s) {
     final today = businessDayKey(_clock(), s.shop.dayCutoffMinutes);
     final ledger = computeLedger(s, today: today);
+    final nextTab =
+        StockState.isProductsOnly(s) &&
+            state.activeTab != 'products' &&
+            state.activeTab != 'expense'
+        ? 'products'
+        : state.activeTab;
     emit(
       state.copyWith(
         posState: s,
         ledger: ledger,
         todayDate: today,
+        activeTab: nextTab,
         showCosts: _repository.canReadCosts,
       ),
     );
   }
 
-  /// Switches the active `/stock` tab (`'count'|'purchase'|'expense'|'balance'`).
+  /// Switches the active `/stock` tab
+  /// (`'count'|'purchase'|'expense'|'balance'|'products'`).
   void setTab(String tab) {
     if (tab == state.activeTab) return;
     emit(state.copyWith(activeTab: tab));
@@ -245,6 +255,55 @@ class StockCubit extends Cubit<StockState> {
         ledger: ledger,
         todayDate: today,
         toastMessage: 'ลบแล้ว',
+      ),
+    );
+    return true;
+  }
+
+  /// Adjusts sellable stock for an addon (`mode`: `'add'` or `'set'`).
+  /// Restricted to `owner` / `manager`.
+  Future<bool> adjustAddonStock({
+    required String addonId,
+    required String mode,
+    required int qty,
+    required StaffMember staff,
+    String note = '',
+  }) async {
+    if (staff.role == 'cashier') {
+      emit(state.copyWith(toastMessage: 'ไม่มีสิทธิ์ทำรายการนี้'));
+      return false;
+    }
+    final targetName = state.posState.addons
+        .where((a) => a.id == addonId)
+        .map((a) => a.name)
+        .firstOrNull;
+    final now = _clock();
+    late final int newStock;
+    try {
+      newStock = await _repository.adjustAddonStock(
+        addonId: addonId,
+        mode: mode,
+        qty: qty,
+        note: note,
+        now: now,
+      );
+    } on PosCommandException catch (e) {
+      emit(state.copyWith(toastMessage: e.message));
+      return false;
+    }
+    final s = _repository.state;
+    final today = businessDayKey(now, s.shop.dayCutoffMinutes);
+    final ledger = computeLedger(s, today: today);
+    final label = targetName ?? 'สินค้า';
+    final msg = mode == 'add'
+        ? 'รับเข้า $label +$qty (คงเหลือ $newStock)'
+        : 'ปรับยอด $label เป็น $newStock แล้ว';
+    emit(
+      state.copyWith(
+        posState: s,
+        ledger: ledger,
+        todayDate: today,
+        toastMessage: msg,
       ),
     );
     return true;

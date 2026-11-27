@@ -249,5 +249,98 @@ void main() {
         ),
       ],
     );
+
+    test(
+      'defaults activeTab to products only when non-buffet and no ingredients, '
+      'and adjusts addon stock for owner/manager while blocking cashier',
+      () async {
+        final buffetRepo = _buildFullStockRepo(fixedNow);
+        final buffetCubit = StockCubit(buffetRepo, now: fixedNow);
+        addTearDown(buffetCubit.close);
+        expect(buffetCubit.state.activeTab, 'count');
+        expect(buffetCubit.state.isProductsOnlyMode, isFalse);
+
+        final drinkState = PosState(
+          startDate: '2026-11-04',
+          shop: const ShopConfig(
+            name: 'ร้านชานม',
+            businessType: BusinessType.drinkStall,
+          ),
+          packages: const <PackageItem>[],
+          addons: <AddonItem>[
+            AddonItem(
+              id: 'a1',
+              name: 'ชาไทย',
+              category: 'ชา',
+              price: 4500,
+              cost: 1500,
+              stock: 10,
+            ),
+          ],
+          suppliers: const <SupplierItem>[],
+          ingredients: const <IngredientItem>[],
+          tables: const <DiningTable>[],
+          staff: const <StaffMember>[
+            StaffMember(id: 'st1', name: 'เจ้าของ', role: 'owner', pin: '1111'),
+            StaffMember(
+              id: 'st3',
+              name: 'แคชเชียร์',
+              role: 'cashier',
+              pin: '3333',
+            ),
+          ],
+          payments: const <PaymentMethod>[],
+          expenseTypes: const <ExpenseType>[],
+          fixedCosts: const <FixedCostItem>[],
+        );
+        final drinkRepo = MockPosRepository.fromState(
+          drinkState,
+          sessionStaffId: 'st1',
+        );
+        final drinkCubit = StockCubit(drinkRepo, now: fixedNow);
+        addTearDown(drinkCubit.close);
+        expect(drinkCubit.state.activeTab, 'products');
+        expect(drinkCubit.state.isProductsOnlyMode, isTrue);
+
+        final owner = drinkRepo.state.staff.firstWhere(
+          (s) => s.role == 'owner',
+        );
+        final cashier = drinkRepo.state.staff.firstWhere(
+          (s) => s.role == 'cashier',
+        );
+
+        final added = await drinkCubit.adjustAddonStock(
+          addonId: 'a1',
+          mode: 'add',
+          qty: 24,
+          staff: owner,
+          note: 'รับเข้าเช้า',
+        );
+        expect(added, isTrue);
+        expect(drinkRepo.state.addons.first.stock, 34);
+        expect(drinkCubit.state.toastMessage, contains('รับเข้า ชาไทย +24'));
+
+        final setOk = await drinkCubit.adjustAddonStock(
+          addonId: 'a1',
+          mode: 'set',
+          qty: 5,
+          staff: owner,
+          note: 'ตรวจนับ',
+        );
+        expect(setOk, isTrue);
+        expect(drinkRepo.state.addons.first.stock, 5);
+        expect(drinkCubit.state.toastMessage, contains('ปรับยอด ชาไทย เป็น 5'));
+
+        final blocked = await drinkCubit.adjustAddonStock(
+          addonId: 'a1',
+          mode: 'add',
+          qty: 10,
+          staff: cashier,
+        );
+        expect(blocked, isFalse);
+        expect(drinkRepo.state.addons.first.stock, 5);
+        expect(drinkCubit.state.toastMessage, 'ไม่มีสิทธิ์ทำรายการนี้');
+      },
+    );
   });
 }

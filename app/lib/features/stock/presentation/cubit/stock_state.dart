@@ -42,6 +42,16 @@ class StockState extends Equatable {
   /// Whether purchase, expense and stock amounts may be shown.
   final bool showCosts;
 
+  /// True when the shop does not use buffet packages and has no raw
+  /// ingredients, so `/stock` focuses on sellable products (`addons`) and
+  /// daily expenses.
+  static bool isProductsOnly(PosState s) =>
+      !ShopModeProfile.fromShop(s.shop).useBuffetPackages &&
+      s.ingredients.isEmpty;
+
+  /// Whether [posState] is in products-only stock mode.
+  bool get isProductsOnlyMode => isProductsOnly(posState);
+
   /// [costOrDash] for this state.
   String costText(String text) => costOrDash(text, show: showCosts);
 

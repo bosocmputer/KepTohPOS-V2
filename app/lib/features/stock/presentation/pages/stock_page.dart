@@ -8,18 +8,54 @@ import 'package:app/features/stock/presentation/widgets/stock_balance_tab.dart';
 import 'package:app/features/stock/presentation/widgets/stock_count_tab.dart';
 import 'package:app/features/stock/presentation/widgets/stock_expense_tab.dart';
 import 'package:app/features/stock/presentation/widgets/stock_filter_drawer.dart';
+import 'package:app/features/stock/presentation/widgets/stock_products_tab.dart';
 import 'package:app/features/stock/presentation/widgets/stock_purchase_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+String _resolveEffectiveStockTab(StockState state) {
+  if (state.isProductsOnlyMode) {
+    return state.activeTab == 'expense' ? 'expense' : 'products';
+  }
+  const allowed = <String>{
+    'count',
+    'purchase',
+    'expense',
+    'balance',
+    'products',
+  };
+  return allowed.contains(state.activeTab) ? state.activeTab : 'count';
+}
+
+List<TabItem<String>> _buildStockTabItems(StockState state) {
+  if (state.isProductsOnlyMode) {
+    return const <TabItem<String>>[
+      TabItem(value: 'products', label: 'สต็อกสินค้า'),
+      TabItem(value: 'expense', label: 'ค่าใช้จ่าย'),
+    ];
+  }
+  return const <TabItem<String>>[
+    TabItem(value: 'count', label: 'นับของเหลือ'),
+    TabItem(value: 'purchase', label: 'ซื้อของ'),
+    TabItem(value: 'expense', label: 'ค่าใช้จ่าย'),
+    TabItem(value: 'balance', label: 'คงเหลือ'),
+    TabItem(value: 'products', label: 'สต็อกสินค้า'),
+  ];
+}
+
 /// Builds the contextual Topbar controls for `/stock` (date selector on
-/// count/purchase/expense tabs; grid/list/filter controls on balance tab).
+/// count/purchase/expense tabs; grid/list/filter controls on balance tab;
+/// hidden on products tab).
 List<Widget> buildStockHeaderActions(
   StockCubit cubit,
   StockCountBloc countBloc,
 ) {
   final state = cubit.state;
-  if (state.activeTab != 'balance') {
+  final effectiveTab = _resolveEffectiveStockTab(state);
+  if (effectiveTab == 'products') {
+    return const <Widget>[];
+  }
+  if (effectiveTab != 'balance') {
     return <Widget>[
       SizedBox(
         width: 210,
@@ -69,9 +105,15 @@ List<Widget> buildStockHeaderActions(
 }
 
 List<Widget> _buildTabContextPills(
-  StockState state,
+  String effectiveTab,
   StockCountState countState,
-) => switch (state.activeTab) {
+) => switch (effectiveTab) {
+  'products' => const <Widget>[
+    Pill(
+      tone: PillTone.orange,
+      label: 'จัดการสต็อกสินค้าพร้อมขาย · รับเข้าหรือปรับยอดคงเหลือได้ทันที',
+    ),
+  ],
   'count' => <Widget>[
     Pill(
       tone: countState.isClosed ? PillTone.green : PillTone.orange,
@@ -123,6 +165,9 @@ class StockPage extends StatelessWidget {
     final screenW = MediaQuery.sizeOf(context).width;
     final isMobile = screenW <= AppDimensions.mobileBp;
     final hPad = AppDimensions.pagePadding(screenW);
+    final effectiveTab = _resolveEffectiveStockTab(state);
+    final tabItems = _buildStockTabItems(state);
+    final headerActions = buildStockHeaderActions(cubit, countBloc);
 
     return MultiBlocListener(
       listeners: [
@@ -172,37 +217,25 @@ class StockPage extends StatelessWidget {
                           children: [
                             Tabs<String>(
                               key: const ValueKey('stock-tabs'),
-                              value: state.activeTab,
+                              value: effectiveTab,
                               onChanged: cubit.setTab,
-                              items: const [
-                                TabItem(value: 'count', label: 'นับของเหลือ'),
-                                TabItem(value: 'purchase', label: 'ซื้อของ'),
-                                TabItem(value: 'expense', label: 'ค่าใช้จ่าย'),
-                                TabItem(value: 'balance', label: 'คงเหลือ'),
-                              ],
+                              items: tabItems,
                             ),
-                            Wrap(
-                              spacing: AppDimensions.space2,
-                              runSpacing: AppDimensions.space2,
-                              children: buildStockHeaderActions(
-                                cubit,
-                                countBloc,
+                            if (headerActions.isNotEmpty)
+                              Wrap(
+                                spacing: AppDimensions.space2,
+                                runSpacing: AppDimensions.space2,
+                                children: headerActions,
                               ),
-                            ),
                           ],
                         )
                       : Row(
                           children: [
                             Tabs<String>(
                               key: const ValueKey('stock-tabs'),
-                              value: state.activeTab,
+                              value: effectiveTab,
                               onChanged: cubit.setTab,
-                              items: const [
-                                TabItem(value: 'count', label: 'นับของเหลือ'),
-                                TabItem(value: 'purchase', label: 'ซื้อของ'),
-                                TabItem(value: 'expense', label: 'ค่าใช้จ่าย'),
-                                TabItem(value: 'balance', label: 'คงเหลือ'),
-                              ],
+                              items: tabItems,
                             ),
                             const SizedBox(width: AppDimensions.space3),
                             Expanded(
@@ -215,7 +248,7 @@ class StockPage extends StatelessWidget {
                                     children: [
                                       for (final (i, w)
                                           in _buildTabContextPills(
-                                            state,
+                                            effectiveTab,
                                             context
                                                 .watch<StockCountBloc>()
                                                 .state,
@@ -236,7 +269,8 @@ class StockPage extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: switch (state.activeTab) {
+                child: switch (effectiveTab) {
+                  'products' => StockProductsTab(staff: staff),
                   'count' => StockCountTab(staff: staff),
                   'purchase' => StockPurchaseTab(staff: staff),
                   'expense' => StockExpenseTab(staff: staff),

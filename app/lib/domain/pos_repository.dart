@@ -293,6 +293,16 @@ abstract class PosRepository implements PosSetupCommands {
   /// Reopens a closed day; returns `false` if not permitted.
   Future<bool> reopenDay({required String date, required StaffMember staff});
 
+  /// Adjusts an addon product's sellable stock (`mode`: `'add'` or `'set'`),
+  /// restricted to `owner` / `manager`, and returns the updated stock count.
+  Future<int> adjustAddonStock({
+    required String addonId,
+    required String mode,
+    required int qty,
+    String note = '',
+    DateTime? now,
+  });
+
   /// Saves the theme mode and/or palette to the shop settings.
   Future<void> saveThemePreference({String? mode, String? palette});
 

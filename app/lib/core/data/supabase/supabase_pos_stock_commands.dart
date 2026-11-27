@@ -130,4 +130,23 @@ mixin SupabasePosStockCommands on SupabasePosBase implements PosRepository {
     if (ok) await reload();
     return ok;
   }
+
+  @override
+  Future<int> adjustAddonStock({
+    required String addonId,
+    required String mode,
+    required int qty,
+    String note = '',
+    DateTime? now,
+  }) async {
+    final raw = await staffRpc<num>('adjust_addon_stock', <String, dynamic>{
+      'p_addon_id': addonId,
+      'p_mode': mode,
+      'p_qty': qty,
+      'p_note': note.trim(),
+      'p_at': (now ?? DateTime.now()).toUtc().toIso8601String(),
+    });
+    await reload();
+    return raw.toInt();
+  }
 }

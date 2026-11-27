@@ -328,6 +328,35 @@ mixin MockPosCommands implements PosRepository {
   }
 
   @override
+  Future<int> adjustAddonStock({
+    required String addonId,
+    required String mode,
+    required int qty,
+    String note = '',
+    DateTime? now,
+  }) async {
+    if (currentStaff?.role == 'cashier') {
+      throw const PosCommandException('ไม่มีสิทธิ์ทำรายการนี้');
+    }
+    final validAdd = mode == 'add' && qty > 0;
+    final validSet = mode == 'set' && qty >= 0;
+    if (!validAdd && !validSet) {
+      throw const PosCommandException('ข้อมูลไม่ถูกต้อง');
+    }
+    late int nextStock;
+    update((s) {
+      final idx = s.addons.indexWhere((a) => a.id == addonId);
+      if (idx < 0) {
+        throw const PosCommandException('ไม่พบสินค้าที่ระบุ');
+      }
+      final current = s.addons[idx];
+      nextStock = mode == 'add' ? current.stock + qty : qty;
+      s.addons[idx] = current.copyWith(stock: nextStock);
+    });
+    return nextStock;
+  }
+
+  @override
   Future<void> saveThemePreference({String? mode, String? palette}) async {
     update((s) {
       if (mode != null && s.shop.themeMode != mode) {
