@@ -132,6 +132,9 @@ class SlipCanvas {
         ];
         txt('  + ${parts.join(', ')}', 18);
       }
+      if (l.note.trim().isNotEmpty) {
+        txt('  * ${l.note.trim()}', 18);
+      }
     }
   }
 

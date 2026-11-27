@@ -142,6 +142,7 @@ class CounterCartItem {
     required this.qty,
     this.cost = 0,
     this.modifiers = const <SelectedModifier>[],
+    this.note = '',
   });
 
   final String addonId;
@@ -150,6 +151,7 @@ class CounterCartItem {
   final int cost;
   final int qty;
   final List<SelectedModifier> modifiers;
+  final String note;
 
   int get unitPrice =>
       basePrice + modifiers.fold<int>(0, (s, m) => s + m.priceDelta);
@@ -163,6 +165,7 @@ class CounterCartItem {
     int? cost,
     int? qty,
     List<SelectedModifier>? modifiers,
+    String? note,
   }) => CounterCartItem(
     addonId: addonId ?? this.addonId,
     addonName: addonName ?? this.addonName,
@@ -170,6 +173,7 @@ class CounterCartItem {
     cost: cost ?? this.cost,
     qty: qty ?? this.qty,
     modifiers: modifiers ?? this.modifiers,
+    note: note ?? this.note,
   );
 
   Map<String, dynamic> toRpcJson() => <String, dynamic>{
@@ -179,6 +183,7 @@ class CounterCartItem {
       for (final m in modifiers)
         <String, dynamic>{'group_id': m.groupId, 'option_id': m.optionId},
     ],
+    if (note.trim().isNotEmpty) 'note': note.trim(),
   };
 }
 
@@ -225,6 +230,7 @@ CalculatedCounterOrder calculateCounterOrder({
           price: item.unitPrice,
           cost: item.cost,
           modifiers: List<SelectedModifier>.unmodifiable(item.modifiers),
+          note: item.note.trim(),
         ),
   ];
   final subtotal = lines.fold<int>(0, (sum, l) => sum + l.qty * l.price);

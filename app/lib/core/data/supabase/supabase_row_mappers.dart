@@ -208,6 +208,7 @@ OrderLineItem lineFromRow(Row r, int? cost) => OrderLineItem(
             .map(SelectedModifier.fromJson)
             .toList()
       : const <SelectedModifier>[],
+  note: (r['note'] as String?) ?? '',
 );
 
 /// Maps a `shifts` row.

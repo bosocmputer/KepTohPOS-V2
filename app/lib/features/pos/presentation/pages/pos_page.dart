@@ -108,7 +108,12 @@ class _PosViewState extends State<_PosView> {
     if (addon.modifierGroups.isNotEmpty) {
       final result = await showModifierPickerModal(context, addon);
       if (result != null) {
-        cubit.addItem(addon, modifiers: result.modifiers, qty: result.qty);
+        cubit.addItem(
+          addon,
+          modifiers: result.modifiers,
+          qty: result.qty,
+          note: result.note,
+        );
       }
       return;
     }
@@ -175,8 +180,12 @@ class _PosViewState extends State<_PosView> {
               isBottomSheet: true,
               onUpdateQty: cubit.updateCartQty,
               onRemoveItem: cubit.removeCartItem,
+              onEditNote: cubit.updateCartNote,
               onClearCart: cubit.clearCart,
               onDiscountChanged: cubit.setDiscountBaht,
+              onDiscountModeChanged: cubit.setDiscountMode,
+              onDiscountPercentChanged: cubit.setDiscountPercent,
+              onApplyPresetPercent: cubit.applyPresetPercent,
               onCheckout: () {
                 Navigator.of(sheetCtx).pop();
                 unawaited(_openCheckout(context, cubit));
@@ -218,8 +227,12 @@ class _PosViewState extends State<_PosView> {
                           state: state,
                           onUpdateQty: cubit.updateCartQty,
                           onRemoveItem: cubit.removeCartItem,
+                          onEditNote: cubit.updateCartNote,
                           onClearCart: cubit.clearCart,
                           onDiscountChanged: cubit.setDiscountBaht,
+                          onDiscountModeChanged: cubit.setDiscountMode,
+                          onDiscountPercentChanged: cubit.setDiscountPercent,
+                          onApplyPresetPercent: cubit.applyPresetPercent,
                           onCheckout: () => _openCheckout(context, cubit),
                         ),
                       ),

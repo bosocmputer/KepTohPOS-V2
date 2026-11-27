@@ -1,5 +1,8 @@
 import 'package:app/domain/domain.dart';
 
+/// Discount entry mode for the quick counter POS cart.
+enum DiscountMode { baht, percent }
+
 /// Immutable UI state for the Quick Counter POS (`/pos`).
 class QuickPosState {
   const new({
@@ -9,6 +12,8 @@ class QuickPosState {
     this.searchQuery = '',
     this.selectedCategory = 'all',
     this.discount = 0,
+    this.discountMode = DiscountMode.baht,
+    this.discountPercent = 0,
     this.discountError = '',
     this.isSubmitting = false,
     this.errorMessage = '',
@@ -20,6 +25,8 @@ class QuickPosState {
   final String searchQuery;
   final String selectedCategory;
   final int discount;
+  final DiscountMode discountMode;
+  final double discountPercent;
   final String discountError;
   final String draftBillId;
   final bool isSubmitting;
@@ -65,7 +72,15 @@ class QuickPosState {
 
   int get rawSubtotal => cart.fold<int>(0, (sum, i) => sum + i.lineTotal);
 
-  int get clampedDiscount => discount.clamp(0, rawSubtotal);
+  /// Computes integer satang discount from a percentage (`0..100`).
+  static int calcPercentDiscountSatang(int subtotalSatang, double percent) {
+    if (subtotalSatang <= 0 || percent <= 0) return 0;
+    return (subtotalSatang * percent / 100).round().clamp(0, subtotalSatang);
+  }
+
+  int get clampedDiscount => discountMode == DiscountMode.percent
+      ? calcPercentDiscountSatang(rawSubtotal, discountPercent)
+      : discount.clamp(0, rawSubtotal);
 
   CalculatedCounterOrder get calc => calculateCounterOrder(
     shop: posState.shop,
@@ -79,6 +94,8 @@ class QuickPosState {
     String? searchQuery,
     String? selectedCategory,
     int? discount,
+    DiscountMode? discountMode,
+    double? discountPercent,
     String? discountError,
     String? draftBillId,
     bool? isSubmitting,
@@ -91,6 +108,8 @@ class QuickPosState {
     searchQuery: searchQuery ?? this.searchQuery,
     selectedCategory: selectedCategory ?? this.selectedCategory,
     discount: discount ?? this.discount,
+    discountMode: discountMode ?? this.discountMode,
+    discountPercent: discountPercent ?? this.discountPercent,
     discountError: discountError ?? this.discountError,
     draftBillId: draftBillId ?? this.draftBillId,
     isSubmitting: isSubmitting ?? this.isSubmitting,

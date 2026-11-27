@@ -3,9 +3,14 @@ import 'package:app/core/utils/formatters.dart';
 import 'package:app/core/widgets/widgets.dart';
 import 'package:app/domain/domain.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Selection result returned by [showModifierPickerModal].
-typedef ModifierPickerResult = ({List<SelectedModifier> modifiers, int qty});
+typedef ModifierPickerResult = ({
+  List<SelectedModifier> modifiers,
+  int qty,
+  String note,
+});
 
 /// Opens [ModifierPickerModal] as a bottom sheet on mobile (`< 640px`) or a
 /// centered dialog on tablet/desktop.
@@ -63,6 +68,7 @@ class ModifierPickerModal extends StatefulWidget {
 class _ModifierPickerModalState extends State<ModifierPickerModal> {
   final Map<String, Set<String>> _selectedByGroup = <String, Set<String>>{};
   int _qty = 1;
+  String _note = '';
 
   List<SelectedModifier> get _selectedModifiers {
     final result = <SelectedModifier>[];
@@ -193,6 +199,17 @@ class _ModifierPickerModalState extends State<ModifierPickerModal> {
             ),
           ],
         ),
+        const SizedBox(height: AppDimensions.space3),
+        Field(
+          label: 'หมายเหตุรายการ (ไม่บังคับ)',
+          child: AppTextInput(
+            key: const ValueKey('modifier-note-input'),
+            value: _note,
+            placeholder: 'เช่น ไม่ใส่ผัก, แยกน้ำแข็ง',
+            inputFormatters: [LengthLimitingTextInputFormatter(120)],
+            onChanged: (v) => _note = v,
+          ),
+        ),
       ],
     );
 
@@ -203,7 +220,11 @@ class _ModifierPickerModalState extends State<ModifierPickerModal> {
       block: widget.isBottomSheet,
       disabled: !canConfirm,
       onPressed: canConfirm
-          ? () => widget.onConfirm((modifiers: selected, qty: _qty))
+          ? () => widget.onConfirm((
+              modifiers: selected,
+              qty: _qty,
+              note: _note.trim(),
+            ))
           : null,
       child: Text(
         'เพิ่มลงตะกร้า · ${bahtSmart(_totalPrice)}',

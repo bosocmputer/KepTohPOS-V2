@@ -25,6 +25,8 @@ class QuickPosCubit extends Cubit<QuickPosState> {
     });
   }
 
+  static const int maxItemNoteLength = 120;
+
   final PosRepository _repo;
   final DateTime Function() _clock;
   StreamSubscription<PosState>? _sub;
@@ -35,6 +37,28 @@ class QuickPosCubit extends Cubit<QuickPosState> {
       for (final m in modifiers) '${m.groupId}:${m.optionId}',
     ]..sort();
     return keys.join('|');
+  }
+
+  static String _normalizeNote(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.length <= maxItemNoteLength) return trimmed;
+    return trimmed.substring(0, maxItemNoteLength);
+  }
+
+  int _recomputeDiscount(
+    int nextSubtotal, {
+    DiscountMode? mode,
+    int? bahtDiscount,
+    double? percent,
+  }) {
+    final effectiveMode = mode ?? state.discountMode;
+    if (effectiveMode == DiscountMode.percent) {
+      return QuickPosState.calcPercentDiscountSatang(
+        nextSubtotal,
+        percent ?? state.discountPercent,
+      );
+    }
+    return (bahtDiscount ?? state.discount).clamp(0, nextSubtotal);
   }
 
   void setSearchQuery(String q) {
@@ -49,12 +73,17 @@ class QuickPosCubit extends Cubit<QuickPosState> {
     AddonItem addon, {
     List<SelectedModifier> modifiers = const <SelectedModifier>[],
     int qty = 1,
+    String note = '',
   }) {
     if (qty <= 0) return;
     final sig = _modifierSignature(modifiers);
+    final normalizedNote = _normalizeNote(note);
     final nextCart = List<CounterCartItem>.from(state.cart);
     final existingIdx = nextCart.indexWhere(
-      (i) => i.addonId == addon.id && _modifierSignature(i.modifiers) == sig,
+      (i) =>
+          i.addonId == addon.id &&
+          _modifierSignature(i.modifiers) == sig &&
+          i.note.trim() == normalizedNote,
     );
     if (existingIdx >= 0) {
       final prev = nextCart[existingIdx];
@@ -68,9 +97,25 @@ class QuickPosCubit extends Cubit<QuickPosState> {
           cost: addon.cost,
           qty: qty,
           modifiers: List<SelectedModifier>.unmodifiable(modifiers),
+          note: normalizedNote,
         ),
       );
     }
+    final nextSubtotal = nextCart.fold<int>(0, (sum, i) => sum + i.lineTotal);
+    emit(
+      state.copyWith(
+        cart: nextCart,
+        discount: _recomputeDiscount(nextSubtotal),
+        errorMessage: '',
+      ),
+    );
+  }
+
+  void updateCartNote(int index, String note) {
+    if (index < 0 || index >= state.cart.length) return;
+    final normalized = _normalizeNote(note);
+    final nextCart = List<CounterCartItem>.from(state.cart);
+    nextCart[index] = nextCart[index].copyWith(note: normalized);
     emit(state.copyWith(cart: nextCart, errorMessage: ''));
   }
 
@@ -84,11 +129,10 @@ class QuickPosCubit extends Cubit<QuickPosState> {
       nextCart[index] = nextCart[index].copyWith(qty: nextQty);
     }
     final nextSubtotal = nextCart.fold<int>(0, (sum, i) => sum + i.lineTotal);
-    final clamped = state.discount.clamp(0, nextSubtotal);
     emit(
       state.copyWith(
         cart: nextCart,
-        discount: clamped,
+        discount: _recomputeDiscount(nextSubtotal),
         discountError: nextCart.isEmpty ? '' : state.discountError,
         errorMessage: '',
       ),
@@ -99,11 +143,10 @@ class QuickPosCubit extends Cubit<QuickPosState> {
     if (index < 0 || index >= state.cart.length) return;
     final nextCart = List<CounterCartItem>.from(state.cart)..removeAt(index);
     final nextSubtotal = nextCart.fold<int>(0, (sum, i) => sum + i.lineTotal);
-    final clamped = state.discount.clamp(0, nextSubtotal);
     emit(
       state.copyWith(
         cart: nextCart,
-        discount: clamped,
+        discount: _recomputeDiscount(nextSubtotal),
         discountError: nextCart.isEmpty ? '' : state.discountError,
         errorMessage: '',
       ),
@@ -115,8 +158,21 @@ class QuickPosCubit extends Cubit<QuickPosState> {
       state.copyWith(
         cart: const <CounterCartItem>[],
         discount: 0,
+        discountPercent: 0,
         discountError: '',
         errorMessage: '',
+      ),
+    );
+  }
+
+  void setDiscountMode(DiscountMode mode) {
+    if (mode == state.discountMode) return;
+    emit(
+      state.copyWith(
+        discountMode: mode,
+        discount: 0,
+        discountPercent: 0,
+        discountError: '',
       ),
     );
   }
@@ -124,18 +180,37 @@ class QuickPosCubit extends Cubit<QuickPosState> {
   void setDiscountBaht(String rawText) {
     final trimmed = rawText.trim().replaceAll(',', '');
     if (trimmed.isEmpty) {
-      emit(state.copyWith(discount: 0, discountError: ''));
+      emit(
+        state.copyWith(
+          discountMode: DiscountMode.baht,
+          discount: 0,
+          discountPercent: 0,
+          discountError: '',
+        ),
+      );
       return;
     }
     final parsed = double.tryParse(trimmed);
-    if (parsed == null || parsed.isNaN) {
+    if (parsed == null || parsed.isNaN || parsed.isInfinite) {
       emit(
-        state.copyWith(discount: 0, discountError: 'กรุณาระบุส่วนลดเป็นตัวเลข'),
+        state.copyWith(
+          discountMode: DiscountMode.baht,
+          discount: 0,
+          discountPercent: 0,
+          discountError: 'กรุณาระบุส่วนลดเป็นตัวเลข',
+        ),
       );
       return;
     }
     if (parsed < 0) {
-      emit(state.copyWith(discount: 0, discountError: 'ส่วนลดต้องไม่ติดลบ'));
+      emit(
+        state.copyWith(
+          discountMode: DiscountMode.baht,
+          discount: 0,
+          discountPercent: 0,
+          discountError: 'ส่วนลดต้องไม่ติดลบ',
+        ),
+      );
       return;
     }
     final satang = satangFromBaht(parsed);
@@ -143,13 +218,87 @@ class QuickPosCubit extends Cubit<QuickPosState> {
     if (satang > maxSub) {
       emit(
         state.copyWith(
+          discountMode: DiscountMode.baht,
           discount: maxSub,
+          discountPercent: 0,
           discountError: 'ส่วนลดต้องไม่เกินยอดรวมสินค้า',
         ),
       );
       return;
     }
-    emit(state.copyWith(discount: satang, discountError: ''));
+    emit(
+      state.copyWith(
+        discountMode: DiscountMode.baht,
+        discount: satang,
+        discountPercent: 0,
+        discountError: '',
+      ),
+    );
+  }
+
+  void setDiscountPercent(String rawText) {
+    final trimmed = rawText.trim().replaceAll(',', '');
+    if (trimmed.isEmpty) {
+      emit(
+        state.copyWith(
+          discountMode: DiscountMode.percent,
+          discountPercent: 0,
+          discount: 0,
+          discountError: '',
+        ),
+      );
+      return;
+    }
+    final parsed = double.tryParse(trimmed);
+    if (parsed == null || parsed.isNaN || parsed.isInfinite) {
+      emit(
+        state.copyWith(
+          discountMode: DiscountMode.percent,
+          discountPercent: 0,
+          discount: 0,
+          discountError: 'กรุณาระบุส่วนลดเป็นตัวเลข',
+        ),
+      );
+      return;
+    }
+    if (parsed < 0) {
+      emit(
+        state.copyWith(
+          discountMode: DiscountMode.percent,
+          discountPercent: 0,
+          discount: 0,
+          discountError: 'ส่วนลดต้องไม่ติดลบ',
+        ),
+      );
+      return;
+    }
+    if (parsed > 100) {
+      emit(
+        state.copyWith(
+          discountMode: DiscountMode.percent,
+          discountPercent: 0,
+          discount: 0,
+          discountError: 'ส่วนลดต้องไม่เกิน 100%',
+        ),
+      );
+      return;
+    }
+    final satang = QuickPosState.calcPercentDiscountSatang(
+      state.rawSubtotal,
+      parsed,
+    );
+    emit(
+      state.copyWith(
+        discountMode: DiscountMode.percent,
+        discountPercent: parsed,
+        discount: satang,
+        discountError: '',
+      ),
+    );
+  }
+
+  void applyPresetPercent(int pct) {
+    setDiscountPercent('$pct');
   }
 
   Future<BillRecord?> submitSale({
@@ -180,6 +329,7 @@ class QuickPosCubit extends Cubit<QuickPosState> {
           posState: _repo.state,
           cart: const <CounterCartItem>[],
           discount: 0,
+          discountPercent: 0,
           discountError: '',
           draftBillId: _repo.newBillId(_clock()),
           isSubmitting: false,

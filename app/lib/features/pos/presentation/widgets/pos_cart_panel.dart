@@ -4,9 +4,10 @@ import 'package:app/core/widgets/widgets.dart';
 import 'package:app/domain/domain.dart';
 import 'package:app/features/pos/presentation/cubit/quick_pos_state.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-/// Cart panel displaying line items, modifiers, bill discount, totals, and the
-/// checkout button for Quick Counter POS (`/pos`).
+/// Cart panel displaying line items, modifiers, item notes, bill discount
+/// (`฿` or `%`), totals, and checkout button for Quick Counter POS (`/pos`).
 class PosCartPanel extends StatefulWidget {
   const new({
     required this.state,
@@ -16,14 +17,22 @@ class PosCartPanel extends StatefulWidget {
     required this.onDiscountChanged,
     required this.onCheckout,
     super.key,
+    this.onEditNote,
+    this.onDiscountModeChanged,
+    this.onDiscountPercentChanged,
+    this.onApplyPresetPercent,
     this.isBottomSheet = false,
   });
 
   final QuickPosState state;
   final void Function(int index, int delta) onUpdateQty;
   final void Function(int index) onRemoveItem;
+  final void Function(int index, String note)? onEditNote;
   final VoidCallback onClearCart;
   final ValueChanged<String> onDiscountChanged;
+  final ValueChanged<DiscountMode>? onDiscountModeChanged;
+  final ValueChanged<String>? onDiscountPercentChanged;
+  final ValueChanged<int>? onApplyPresetPercent;
   final VoidCallback onCheckout;
   final bool isBottomSheet;
 
@@ -32,12 +41,17 @@ class PosCartPanel extends StatefulWidget {
 }
 
 class _PosCartPanelState extends State<PosCartPanel> {
+  static const List<int> _percentPresets = <int>[5, 10, 15, 20];
+
   String _discountInput = '';
 
   @override
   void initState() {
     super.initState();
-    if (widget.state.discount > 0) {
+    if (widget.state.discountMode == DiscountMode.percent &&
+        widget.state.discountPercent > 0) {
+      _discountInput = fmtQ(widget.state.discountPercent);
+    } else if (widget.state.discount > 0) {
       _discountInput = bahtInputText(widget.state.discount);
     }
   }
@@ -45,11 +59,42 @@ class _PosCartPanelState extends State<PosCartPanel> {
   @override
   void didUpdateWidget(covariant PosCartPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.state.discountMode != oldWidget.state.discountMode) {
+      _discountInput =
+          widget.state.discountMode == DiscountMode.percent &&
+              widget.state.discountPercent > 0
+          ? fmtQ(widget.state.discountPercent)
+          : (widget.state.discountMode == DiscountMode.baht &&
+                    widget.state.discount > 0
+                ? bahtInputText(widget.state.discount)
+                : '');
+      return;
+    }
     if (widget.state.cart.isEmpty &&
         widget.state.discount == 0 &&
+        widget.state.discountPercent == 0 &&
         widget.state.discountError.isEmpty &&
         _discountInput.isNotEmpty) {
       _discountInput = '';
+    }
+  }
+
+  Future<void> _openNoteDialog(
+    BuildContext context,
+    int index,
+    CounterCartItem item,
+  ) async {
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) => _CartNoteModal(
+        itemName: item.addonName,
+        initialNote: item.note,
+        onCancel: () => Navigator.of(dialogCtx).pop(),
+        onSave: (note) => Navigator.of(dialogCtx).pop(note),
+      ),
+    );
+    if (result != null) {
+      widget.onEditNote?.call(index, result);
     }
   }
 
@@ -59,6 +104,7 @@ class _PosCartPanelState extends State<PosCartPanel> {
     final tt = Theme.of(context).textTheme;
     final state = widget.state;
     final calc = state.calc;
+    final isPercent = state.discountMode == DiscountMode.percent;
     final canCheckout =
         state.cart.isNotEmpty && state.hasOpenShift && !state.isSubmitting;
 
@@ -81,8 +127,15 @@ class _PosCartPanelState extends State<PosCartPanel> {
               item: state.cart[index],
               onUpdateQty: (delta) => widget.onUpdateQty(index, delta),
               onRemove: () => widget.onRemoveItem(index),
+              onEditNote: widget.onEditNote == null
+                  ? null
+                  : () => _openNoteDialog(context, index, state.cart[index]),
             ),
           );
+
+    final discountLabel = isPercent && state.discountPercent > 0
+        ? 'ส่วนลด (${fmtQ(state.discountPercent)}%)'
+        : 'ส่วนลด';
 
     return Container(
       decoration: BoxDecoration(
@@ -145,23 +198,70 @@ class _PosCartPanelState extends State<PosCartPanel> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Field(
-                  label: 'ส่วนลดท้ายบิล (บาท)',
-                  child: AppTextInput(
-                    key: const ValueKey('pos-discount-input'),
-                    value: _discountInput,
-                    placeholder: '0',
-                    suffixText: 'บาท',
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                      signed: true,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        isPercent ? 'ส่วนลดท้ายบิล (%)' : 'ส่วนลดท้ายบิล (บาท)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tt.bodySmall?.copyWith(
+                          color: t.muted,
+                          fontSize: AppDimensions.fsSm,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                    onChanged: (v) {
-                      setState(() => _discountInput = v);
-                      widget.onDiscountChanged(v);
-                    },
-                  ),
+                    const SizedBox(width: AppDimensions.space2),
+                    _DiscountModeSwitch(
+                      mode: state.discountMode,
+                      onChanged: (mode) {
+                        setState(() => _discountInput = '');
+                        widget.onDiscountModeChanged?.call(mode);
+                      },
+                    ),
+                  ],
                 ),
+                const SizedBox(height: AppDimensions.space1_5),
+                AppTextInput(
+                  key: const ValueKey('pos-discount-input'),
+                  value: _discountInput,
+                  placeholder: '0',
+                  suffixText: isPercent ? '%' : 'บาท',
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                    signed: true,
+                  ),
+                  onChanged: (v) {
+                    setState(() => _discountInput = v);
+                    if (isPercent) {
+                      widget.onDiscountPercentChanged?.call(v);
+                    } else {
+                      widget.onDiscountChanged(v);
+                    }
+                  },
+                ),
+                if (isPercent) ...[
+                  const SizedBox(height: AppDimensions.space2),
+                  Wrap(
+                    spacing: AppDimensions.space1_5,
+                    runSpacing: AppDimensions.space1_5,
+                    children: [
+                      for (final pct in _percentPresets)
+                        _DiscountPresetChip(
+                          key: ValueKey('pos-discount-preset-$pct'),
+                          label: '$pct%',
+                          selected:
+                              state.discountPercent == pct.toDouble() &&
+                              state.discountError.isEmpty,
+                          onTap: () {
+                            setState(() => _discountInput = '$pct');
+                            widget.onApplyPresetPercent?.call(pct);
+                          },
+                        ),
+                    ],
+                  ),
+                ],
                 if (state.discountError.isNotEmpty) ...[
                   const SizedBox(height: AppDimensions.space1_5),
                   Text(
@@ -177,7 +277,7 @@ class _PosCartPanelState extends State<PosCartPanel> {
                 _SummaryRow(label: 'ยอดรวม', value: bahtSmart(calc.subtotal)),
                 if (calc.discount > 0)
                   _SummaryRow(
-                    label: 'ส่วนลด',
+                    label: discountLabel,
                     value: '-${bahtSmart(calc.discount)}',
                     valueColor: t.danger,
                   ),
@@ -251,24 +351,164 @@ class _PosCartPanelState extends State<PosCartPanel> {
   }
 }
 
+class _DiscountModeSwitch extends StatelessWidget {
+  const new({required this.mode, required this.onChanged});
+
+  final DiscountMode mode;
+  final ValueChanged<DiscountMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Container(
+      padding: const EdgeInsets.all(AppDimensions.spaceHalf),
+      decoration: BoxDecoration(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+        border: Border.all(color: t.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _DiscountModeBtn(
+            key: const ValueKey('pos-discount-mode-baht'),
+            label: '฿',
+            selected: mode == DiscountMode.baht,
+            onTap: () => onChanged(DiscountMode.baht),
+          ),
+          const SizedBox(width: AppDimensions.spaceHalf),
+          _DiscountModeBtn(
+            key: const ValueKey('pos-discount-mode-percent'),
+            label: '%',
+            selected: mode == DiscountMode.percent,
+            onTap: () => onChanged(DiscountMode.percent),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DiscountModeBtn extends StatelessWidget {
+  const new({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    return Material(
+      color: selected ? t.primary : Colors.transparent,
+      borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: 36,
+            minHeight: AppDimensions.btnSmH,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.space2_5,
+            ),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                style: tt.bodySmall?.copyWith(
+                  color: selected ? t.onPrimary : t.ink,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DiscountPresetChip extends StatelessWidget {
+  const new({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    return Material(
+      color: selected ? t.primarySoft : t.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+        side: BorderSide(color: selected ? t.primary : t.line),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppDimensions.btnSmH),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.space2_5,
+            ),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                style: tt.bodySmall?.copyWith(
+                  color: selected ? t.primaryInk : t.ink,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CartLineTile extends StatelessWidget {
   const new({
     required this.index,
     required this.item,
     required this.onUpdateQty,
     required this.onRemove,
+    this.onEditNote,
   });
 
   final int index;
   final CounterCartItem item;
   final ValueChanged<int> onUpdateQty;
   final VoidCallback onRemove;
+  final VoidCallback? onEditNote;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final tt = Theme.of(context).textTheme;
     final modSummary = formatModifierSummary(item.modifiers);
+    final trimmedNote = item.note.trim();
 
     return Container(
       key: ValueKey('pos-cart-item-$index'),
@@ -304,6 +544,17 @@ class _CartLineTile extends StatelessWidget {
                         style: tt.bodySmall?.copyWith(color: t.muted),
                       ),
                     ],
+                    if (trimmedNote.isNotEmpty) ...[
+                      const SizedBox(height: AppDimensions.spaceHalf),
+                      Text(
+                        'หมายเหตุ: $trimmedNote',
+                        key: ValueKey('cart-note-text-$index'),
+                        style: tt.bodySmall?.copyWith(
+                          color: t.primaryInk,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -320,6 +571,56 @@ class _CartLineTile extends StatelessWidget {
               ),
             ],
           ),
+          if (onEditNote != null) ...[
+            const SizedBox(height: AppDimensions.space1_5),
+            Material(
+              key: ValueKey('cart-note-btn-$index'),
+              color: trimmedNote.isNotEmpty ? t.primarySoft : t.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+                side: BorderSide(
+                  color: trimmedNote.isNotEmpty ? t.primary : t.line,
+                ),
+              ),
+              child: InkWell(
+                onTap: onEditNote,
+                borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: AppDimensions.btnSmH,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.space2_5,
+                      vertical: AppDimensions.space1,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppIcon(
+                          'note',
+                          size: AppDimensions.iconXs,
+                          color: trimmedNote.isNotEmpty
+                              ? t.primaryInk
+                              : t.muted,
+                        ),
+                        const SizedBox(width: AppDimensions.space1),
+                        Text(
+                          trimmedNote.isNotEmpty ? 'แก้โน้ต' : 'เพิ่มโน้ต',
+                          style: tt.labelSmall?.copyWith(
+                            color: trimmedNote.isNotEmpty
+                                ? t.primaryInk
+                                : t.muted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: AppDimensions.space2),
           Row(
             children: [
@@ -374,6 +675,75 @@ class _CartLineTile extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CartNoteModal extends StatefulWidget {
+  const new({
+    required this.itemName,
+    required this.initialNote,
+    required this.onSave,
+    required this.onCancel,
+  });
+
+  final String itemName;
+  final String initialNote;
+  final ValueChanged<String> onSave;
+  final VoidCallback onCancel;
+
+  @override
+  State<_CartNoteModal> createState() => _CartNoteModalState();
+}
+
+class _CartNoteModalState extends State<_CartNoteModal> {
+  late String _note = widget.initialNote;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(AppDimensions.space4),
+      child: Modal(
+        key: const ValueKey('cart-note-modal'),
+        title: 'หมายเหตุรายการ',
+        sub: widget.itemName,
+        onClose: widget.onCancel,
+        footerLeading: widget.initialNote.trim().isNotEmpty
+            ? Btn(
+                key: const ValueKey('cart-note-clear-btn'),
+                kind: BtnKind.danger,
+                size: BtnSize.sm,
+                label: 'ล้างโน้ต',
+                onPressed: () => widget.onSave(''),
+              )
+            : null,
+        footer: [
+          Btn(
+            key: const ValueKey('cart-note-cancel-btn'),
+            label: 'ยกเลิก',
+            onPressed: widget.onCancel,
+          ),
+          Btn(
+            key: const ValueKey('cart-note-save-btn'),
+            kind: BtnKind.primary,
+            icon: 'check',
+            label: 'บันทึก',
+            onPressed: () => widget.onSave(_note.trim()),
+          ),
+        ],
+        child: Field(
+          label: 'หมายเหตุ (สูงสุด 120 ตัวอักษร)',
+          child: AppTextInput(
+            key: const ValueKey('cart-note-input'),
+            value: _note,
+            placeholder: 'เช่น ไม่ใส่ผัก, แยกน้ำแข็ง',
+            inputFormatters: [LengthLimitingTextInputFormatter(120)],
+            onChanged: (v) => _note = v,
+            onSubmitted: (v) => widget.onSave(v.trim()),
+          ),
+        ),
       ),
     );
   }

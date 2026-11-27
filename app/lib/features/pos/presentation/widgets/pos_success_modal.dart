@@ -199,6 +199,20 @@ class _SuccessLineTile extends StatelessWidget {
                 style: tt.bodySmall?.copyWith(color: t.muted),
               ),
             ),
+          if (line.note.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(
+                left: AppDimensions.space3,
+                top: AppDimensions.spaceHalf,
+              ),
+              child: Text(
+                'หมายเหตุ: ${line.note.trim()}',
+                style: tt.bodySmall?.copyWith(
+                  color: t.primaryInk,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
         ],
       ),
     );

@@ -82,6 +82,7 @@ class OrderLineItem {
     this.id,
     this.cost,
     this.modifiers = const <SelectedModifier>[],
+    this.note = '',
   });
 
   factory fromJson(Map<String, dynamic> json) => OrderLineItem(
@@ -97,6 +98,7 @@ class OrderLineItem {
               .map(SelectedModifier.fromJson)
               .toList()
         : const <SelectedModifier>[],
+    note: (json['note'] as String?) ?? '',
   );
 
   final String type;
@@ -106,6 +108,7 @@ class OrderLineItem {
   final int price;
   final int? cost;
   final List<SelectedModifier> modifiers;
+  final String note;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'type': type,
@@ -116,6 +119,7 @@ class OrderLineItem {
     if (cost != null) 'cost': cost,
     if (modifiers.isNotEmpty)
       'modifiers': modifiers.map((m) => m.toJson()).toList(),
+    if (note.trim().isNotEmpty) 'note': note.trim(),
   };
 }
 

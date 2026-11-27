@@ -104,7 +104,7 @@ class SupabaseStateLoader {
       _all(
         'bill_lines',
         'id, shop_id, bill_id, line_no, type, item_id, name, qty, price, '
-            'modifiers, bills!inner(business_date)',
+            'modifiers, note, bills!inner(business_date)',
         'id',
         since: ('bills.business_date', rawFrom),
       ),

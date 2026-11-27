@@ -191,6 +191,9 @@ Future<Uint8List> renderQueueTicketEscPos({
           : '• ${m.optionName}';
       c.txt(line, 20);
     }
+    if (l.note.trim().isNotEmpty) {
+      c.txt('หมายเหตุ: ${l.note.trim()}', 20, 1);
+    }
   }
   final shopName = shop.name.isNotEmpty ? shop.name : 'เก็บโต๊ะ POS';
   return (c
