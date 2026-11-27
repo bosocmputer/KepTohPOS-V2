@@ -1,7 +1,7 @@
 ---
 import Icon from './Icon.astro';
 import { copy, type Locale } from '../i18n';
-const shotFor: Record<string, string> = { 'per-head': 'buffet', tables: 'tables', tax: 'tax', stock: 'stock', shift: 'shift', report: 'profit' };
+const shotFor: Record<string, string> = { pos: 'pos', tables: 'tables', tax: 'tax', stock: 'stock', shift: 'shift', report: 'profit' };
 const t = copy[Astro.props.locale];
 ---
 <section class="sec sec--light" id="features">

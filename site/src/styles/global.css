@@ -310,7 +310,7 @@ body.has-bar .footer { padding-bottom: 96px; }
   .offline { grid-template-columns: 0.9fr 1.1fr; }
   .tax__in { grid-template-columns: 1fr 1fr; }
   .grid--feat { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .feat-extra__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .feat-extra__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (min-width: 1100px) {
   .grid--modes { grid-template-columns: repeat(4, minmax(0, 1fr)); }

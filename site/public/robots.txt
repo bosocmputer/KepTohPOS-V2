@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://keptoh.pages.dev/sitemap-index.xml
+Sitemap: https://keptoh.com/sitemap-index.xml

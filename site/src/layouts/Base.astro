@@ -2,7 +2,7 @@
 import { getImage } from 'astro:assets';
 import logo from '../assets/logo.jpg';
 import '../styles/global.css';
-import { SITE_URL, CF_ANALYTICS_TOKEN, APP_URL } from '../config';
+import { SITE_URL, CF_ANALYTICS_TOKEN, APP_URL, EMAIL, LINE_URL } from '../config';
 import { copy, locales, htmlLang, ogLocale, pagePath, type Locale, type Page } from '../i18n';
 
 interface Props { locale: Locale; page?: Page }
@@ -12,7 +12,6 @@ const isPrivacy = page === 'privacy';
 const title = isPrivacy ? t.meta.privacyTitle : t.meta.title;
 const description = isPrivacy ? t.meta.privacyDescription : t.meta.description;
 const url = SITE_URL + pagePath(locale, page);
-// TODO: create real OG images at public/og/{th,en,zh}.png (1200x630).
 const ogImage = `${SITE_URL}/og/${locale}.png`;
 
 const fav32 = await getImage({ src: logo, width: 32, height: 32, format: 'png' });
@@ -29,12 +28,19 @@ const jsonLd = [
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: 'KepToh POS',
+    softwareVersion: '2.0',
     applicationCategory: 'BusinessApplication',
+    applicationSubCategory: 'PointOfSaleApplication',
     operatingSystem: 'Web',
     description: t.meta.appDescription,
     url,
     inLanguage: htmlLang[locale],
     image: SITE_URL + logo512.src,
+    screenshot: SITE_URL + '/shots/hero.webp',
+    featureList: [
+      ...t.modes.items.map((m) => m.title),
+      ...t.features.highlights.map((h) => h.title),
+    ],
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'THB' },
   },
   {
@@ -43,6 +49,13 @@ const jsonLd = [
     name: 'KepToh',
     url: SITE_URL + '/',
     logo: SITE_URL + logo512.src,
+    contactPoint: {
+      '@type': 'ContactPoint',
+      telephone: '+66-82-929-5566',
+      email: EMAIL,
+      contactType: 'customer support',
+    },
+    sameAs: [LINE_URL],
   },
   ...(isPrivacy
     ? []
@@ -67,6 +80,7 @@ const jsonLdString = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <link rel="canonical" href={url} />
     {locales.map((l) => <link rel="alternate" hreflang={htmlLang[l]} href={SITE_URL + pagePath(l, page)} />)}
     <link rel="alternate" hreflang="x-default" href={SITE_URL + pagePath('th', page)} />

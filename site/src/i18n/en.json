@@ -1,11 +1,11 @@
 {
   "meta": {
-    "title": "KepToh POS V2 | Offline-First POS for Buffet, Cafe, Restaurant & Retail",
-    "description": "POS built for 4 business modes: classic buffet, QR buffet + Kitchen Display (KDS), cafe & drink stall, and general restaurant or retail POS. Works offline, prints 58/80mm thermal receipts, issues Thai tax invoices, tracks stock & shifts, and supports multiple branches.",
+    "title": "KepToh POS V2 | Offline-First POS for Buffet, Cafe, Restaurant & Retail with BOM Stock",
+    "description": "Offline-first POS for buffet, cafe, drink stall, restaurant & retail. BOM recipe stock deduction, 58/80mm receipts, Thai tax invoices & multi-branch.",
     "privacyTitle": "Privacy Policy | KepToh POS",
     "privacyDescription": "Privacy policy for KepToh POS in accordance with Thailand's Personal Data Protection Act (PDPA).",
-    "appDescription": "Offline-first POS across 4 business modes: classic buffet, QR buffet + KDS, drink stall/cafe, and general restaurant or retail POS with thermal printing and tax invoices.",
-    "ogAlt": "KepToh POS V2 for buffet, cafe, restaurant and retail"
+    "appDescription": "Offline-first POS across 4 modes: classic buffet, QR buffet + KDS, cafe & drink stall with BOM recipe stock deduction, and restaurant or retail POS with thermal printing and tax invoices.",
+    "ogAlt": "KepToh POS V2 offline-first POS for buffet, cafe, restaurant and retail with BOM stock"
   },
   "ui": {
     "skip": "Skip to content",
@@ -94,13 +94,13 @@
       {
         "key": "drink_stall",
         "icon": "cup-soda",
-        "tag": "Counter + Queue",
+        "tag": "Counter + BOM Recipe",
         "title": "Cafe & Drink Stall",
-        "body": "Fast counter checkout tailored for coffee bars, bubble tea, and beverage stalls.",
+        "body": "Fast counter checkout for coffee bars and bubble tea with 3 stock modes and live recipe cost checks.",
         "points": [
-          "Modifiers for sweetness, toppings, size, and item notes",
-          "Prints queue tickets, receipts, and custom shop logo",
-          "Direct product stock adjustments and daily expense log"
+          "3 stock modes: item count, BOM recipe (g/ml), or made-fresh untracked",
+          "Auto cost-exceeds-price alert, sweetness/topping modifiers & per-item notes",
+          "Smart tender buttons, queue tickets, and branded thermal receipts"
         ]
       },
       {
@@ -108,11 +108,11 @@
         "icon": "store",
         "tag": "Food & Retail",
         "title": "Restaurant & Retail POS",
-        "body": "Flexible counter or table billing for à la carte eateries and retail shops.",
+        "body": "Flexible counter or table billing with 3 stock modes, shift reconciliation, and intraday profit tracking.",
         "points": [
-          "Category grid, fast item search, and per-item notes",
-          "Fixed baht or percentage (%) bill discounts and tax invoices",
-          "Product stock tracking, shift drawer count, and daily profit"
+          "3 stock modes (item, BOM recipe, made-fresh), fast search & per-item notes",
+          "Smart tender buttons, baht/% bill discounts, and Thai tax invoices",
+          "Expense logging, cash drawer shift close, and daily profit overview"
         ]
       }
     ]
@@ -160,10 +160,10 @@
     "sub": "Live screens from the demo shop, plus V2 upgrades across counter, kitchen, and branch ops.",
     "items": [
       {
-        "key": "per-head",
-        "icon": "timer",
-        "title": "Per-head pricing, timers & fast counter POS",
-        "body": "Buffet shops track adult/child counts and timers; cafes and retail get item modifiers, per-item notes, and fixed or % bill discounts."
+        "key": "pos",
+        "icon": "cup-soda",
+        "title": "Fast counter POS & buffet per-head billing",
+        "body": "Cafes and retail get one-tap modifiers, per-item quick notes, smart tender buttons, and baht or % discounts; buffets track adult/child counts and timers."
       },
       {
         "key": "tables",
@@ -180,8 +180,8 @@
       {
         "key": "stock",
         "icon": "package-check",
-        "title": "Ingredient & product stock tracking",
-        "body": "Count remaining ingredients at close in buffet mode, or add/set product stock quantities and log daily expenses in counter and retail modes."
+        "title": "3 stock modes & BOM recipe tracking",
+        "body": "Track by unit, deduct via BOM recipes (auto-converting kg/g and L/ml), or sell made-fresh, with theoretical balance and Variance against physical counts."
       },
       {
         "key": "shift",
@@ -192,12 +192,22 @@
       {
         "key": "report",
         "icon": "trending-up",
-        "title": "Daily profit & multi-branch switcher",
-        "body": "See daily sales, cost, and profit right after closing, and switch between multiple shops or branches from a single owner account."
+        "title": "Intraday recipe profit & multi-branch",
+        "body": "See intraday estimated profit from BOM recipes separately from closed stock-count days with zero double-counting, and switch branches in one account."
       }
     ],
     "highlightsTitle": "More capabilities included in KepToh POS V2",
     "highlights": [
+      {
+        "icon": "flask-conical",
+        "title": "BOM Recipes & Cost Guardrail",
+        "body": "Define g/ml recipes with auto kg/L unit conversion and instant warnings whenever recipe cost exceeds selling price."
+      },
+      {
+        "icon": "tablet-smartphone",
+        "title": "Smooth on iPad, Tablet & Mobile",
+        "body": "Mobile-responsive layout adapts cleanly across iPad, Android tablets, and smartphones for counter, stock, and owner views."
+      },
       {
         "icon": "qr-code",
         "title": "Table QR + Kitchen Display (KDS)",
@@ -256,7 +266,7 @@
       {
         "icon": "user-plus",
         "title": "Sign up",
-        "body": "Use email, or sign in with LINE or Google."
+        "body": "Sign in with your LINE or Google account — no password to remember."
       },
       {
         "icon": "settings",
@@ -295,6 +305,10 @@
         "a": "In QR Buffet mode, each table gets a QR code so guests can place orders from their phone. Orders appear immediately on the KDS screen for prep and serving tracking, linked directly to the table bill."
       },
       {
+        "q": "How do BOM recipe stock deduction for cafes/bubble tea and intraday estimated profit work?",
+        "a": "Set ingredient quantities per menu item in grams or milliliters (the system converts kg/L units automatically and warns if recipe cost exceeds selling price). Sales update theoretical balance and Variance against physical counts, while intraday estimated profit from recipes is separated from closed stock-count days so costs are never double-counted."
+      },
+      {
         "q": "Does it work offline? What happens if the internet drops?",
         "a": "Yes. If the connection drops you can still open tables, ring up counter orders, and issue bills. Bills are stored on the device and sync automatically when the internet returns."
       },
@@ -303,8 +317,8 @@
         "a": "Yes. It supports both. Full tax invoices record buyer details such as tax ID and branch. Please confirm real-world usage with your shop's accountant."
       },
       {
-        "q": "Does it work on iPad and tablets?",
-        "a": "Yes. KepToh runs in the browser and its layout is tuned for iPad and tablets. You can pair several devices to one shop."
+        "q": "Does it work on iPad, tablets, and mobile phones?",
+        "a": "Yes. KepToh runs in a mobile-responsive browser UI tuned for iPad, Android tablets, and smartphones. You can pair multiple devices to one shop."
       },
       {
         "q": "How much does it cost?",
