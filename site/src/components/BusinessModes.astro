@@ -1,0 +1,36 @@
+---
+import Icon from './Icon.astro';
+import { copy, type Locale } from '../i18n';
+const t = copy[Astro.props.locale].modes;
+---
+<section class="sec sec--light modes" id="modes">
+  <div class="wrap">
+    <div class="sec__head" data-reveal>
+      <p class="eyebrow">{t.eyebrow}</p>
+      <h2 class="h2">{t.title}</h2>
+      <p class="sub">{t.sub}</p>
+    </div>
+    <ul class="grid grid--modes" data-stagger>
+      {t.items.map((item) => (
+        <li class="card mode-card" data-mode={item.key}>
+          <div class="mode-card__top">
+            <span class="mode-card__ico" aria-hidden="true">
+              <Icon name={item.icon} size={22} />
+            </span>
+            <span class="mode-card__tag">{item.tag}</span>
+          </div>
+          <h3>{item.title}</h3>
+          <p class="mode-card__body">{item.body}</p>
+          <ul class="mode-card__pts">
+            {item.points.map((pt) => (
+              <li>
+                <Icon name="check" size={16} />
+                <span>{pt}</span>
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>

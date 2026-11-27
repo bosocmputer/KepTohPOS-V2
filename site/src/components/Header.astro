@@ -10,6 +10,7 @@ const { locale, page = 'home' } = Astro.props;
 const t = copy[locale];
 const home = pagePath(locale);
 const nav = [
+  ['modes', t.nav.modes],
   ['features', t.nav.features],
   ['offline', t.nav.offline],
   ['tax', t.nav.tax],

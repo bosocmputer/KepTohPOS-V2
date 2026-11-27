@@ -1,4 +1,5 @@
 ---
+import Icon from './Icon.astro';
 import { copy, type Locale } from '../i18n';
 const shotFor: Record<string, string> = { 'per-head': 'buffet', tables: 'tables', tax: 'tax', stock: 'stock', shift: 'shift', report: 'profit' };
 const t = copy[Astro.props.locale];
@@ -20,5 +21,21 @@ const t = copy[Astro.props.locale];
         </li>
       ))}
     </ul>
+    <div class="feat-extra" data-reveal>
+      <h3 class="feat-extra__title">{t.features.highlightsTitle}</h3>
+      <ul class="feat-extra__grid">
+        {t.features.highlights.map((h) => (
+          <li class="feat-chip">
+            <span class="feat-chip__ico" aria-hidden="true">
+              <Icon name={h.icon} size={20} />
+            </span>
+            <div class="feat-chip__txt">
+              <h4>{h.title}</h4>
+              <p>{h.body}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
   </div>
 </section>

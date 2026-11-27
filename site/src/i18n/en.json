@@ -1,11 +1,11 @@
 {
   "meta": {
-    "title": "KepToh POS | POS for Buffet, Shabu & BBQ Restaurants · Per-Head Billing, Works Offline",
-    "description": "POS built for buffet restaurants of every kind: Thai BBQ, shabu, grill, steak and salad buffets. Per-head pricing, table timers, tax invoices, and offline-first selling on iPad and tablets.",
+    "title": "KepToh POS V2 | Offline-First POS for Buffet, Cafe, Restaurant & Retail",
+    "description": "POS built for 4 business modes: classic buffet, QR buffet + Kitchen Display (KDS), cafe & drink stall, and general restaurant or retail POS. Works offline, prints 58/80mm thermal receipts, issues Thai tax invoices, tracks stock & shifts, and supports multiple branches.",
     "privacyTitle": "Privacy Policy | KepToh POS",
     "privacyDescription": "Privacy policy for KepToh POS in accordance with Thailand's Personal Data Protection Act (PDPA).",
-    "appDescription": "A POS for all buffet restaurants: per-head billing, table timers, tax invoices, and offline-first selling.",
-    "ogAlt": "KepToh POS for buffet restaurants"
+    "appDescription": "Offline-first POS across 4 business modes: classic buffet, QR buffet + KDS, drink stall/cafe, and general restaurant or retail POS with thermal printing and tax invoices.",
+    "ogAlt": "KepToh POS V2 for buffet, cafe, restaurant and retail"
   },
   "ui": {
     "skip": "Skip to content",
@@ -16,6 +16,7 @@
     "sample": "Sample"
   },
   "nav": {
+    "modes": "Modes",
     "features": "Features",
     "offline": "Offline",
     "tax": "Tax invoice",
@@ -27,10 +28,10 @@
     "features": "See real screens"
   },
   "hero": {
-    "h1a": "Buffet full house?",
-    "h1b": "Your POS keeps up.",
-    "sub": "Whether you run Thai BBQ, shabu, grill, steak, salad bar or any buffet format, manage everything in one place. Open a table, pick a package, split adult and child pricing, track table time and take payments even when Wi-Fi drops.",
-    "note": "Free during launch. No card needed. Runs on the tablet or iPad you already have.",
+    "h1a": "Offline-first POS",
+    "h1b": "for buffet, cafe & retail",
+    "sub": "KepToh POS V2 covers 4 shop modes in one app: per-head buffet, QR self-ordering buffet with Kitchen Display (KDS), drink stall & cafe, and restaurant or retail POS. Print thermal slips, issue Thai tax invoices, track stock, and switch branches even when Wi-Fi drops.",
+    "note": "Free during launch. No card needed. Runs on the iPad or tablet you already have.",
     "alert": "A7 is 3 min over time",
     "syncOff": "Offline · 3 bills saved on device",
     "syncOn": "Back online · 3 bills synced",
@@ -61,20 +62,75 @@
     "slipTotalLabel": "Total",
     "slipTotal": "฿1,355.00"
   },
-  "pain": {
-    "title": "What a busy buffet rush usually looks like",
+  "modes": {
+    "eyebrow": "4 business modes in one POS",
+    "title": "Pick the mode that fits your shop and sell faster",
+    "sub": "Start with ready-to-sell menu templates matched to your mode, then tailor items, prices, and printers.",
     "items": [
       {
-        "title": "Head counts on paper",
-        "body": "How many adults, how many kids, what time they sat down. Once the room fills up, things get missed and tables run over time."
+        "key": "buffet_classic",
+        "icon": "flame",
+        "tag": "Per-head + Timer",
+        "title": "Classic Buffet",
+        "body": "Built for Thai BBQ, shabu, grill, and staff-managed buffet tables.",
+        "points": [
+          "Adult, child, and toddler packages with table timers",
+          "Multi-zone floor map with move, merge, and split bill",
+          "Table add-ons and daily closing ingredient stock"
+        ]
+      },
+      {
+        "key": "buffet_qr",
+        "icon": "qr-code",
+        "tag": "Table QR + KDS",
+        "title": "QR Buffet + KDS",
+        "body": "Guests scan the table QR to order straight to your live Kitchen Display.",
+        "points": [
+          "Per-table QR codes for self-service food rounds",
+          "Real-time Kitchen Display (KDS) to prep and mark served",
+          "Synced directly with table timers and final settlement"
+        ]
+      },
+      {
+        "key": "drink_stall",
+        "icon": "cup-soda",
+        "tag": "Counter + Queue",
+        "title": "Cafe & Drink Stall",
+        "body": "Fast counter checkout tailored for coffee bars, bubble tea, and beverage stalls.",
+        "points": [
+          "Modifiers for sweetness, toppings, size, and item notes",
+          "Prints queue tickets, receipts, and custom shop logo",
+          "Direct product stock adjustments and daily expense log"
+        ]
+      },
+      {
+        "key": "general_pos",
+        "icon": "store",
+        "tag": "Food & Retail",
+        "title": "Restaurant & Retail POS",
+        "body": "Flexible counter or table billing for à la carte eateries and retail shops.",
+        "points": [
+          "Category grid, fast item search, and per-item notes",
+          "Fixed baht or percentage (%) bill discounts and tax invoices",
+          "Product stock tracking, shift drawer count, and daily profit"
+        ]
+      }
+    ]
+  },
+  "pain": {
+    "title": "What rush hour on the floor usually looks like",
+    "items": [
+      {
+        "title": "Orders, queues & head counts slip",
+        "body": "Whether it's guest counts at a buffet, less-ice drink notes, or kitchen tickets at peak hour, manual tracking leads to mix-ups."
       },
       {
         "title": "Wi-Fi drops at checkout",
-        "body": "The online POS freezes while guests wait to pay. You write bills by hand, then type them in again after closing."
+        "body": "Cloud-only POS tools freeze while guests wait to pay. Staff write paper bills and re-enter everything after closing."
       },
       {
-        "title": "No idea what you made today",
-        "body": "You know the sales. You don't know how much meat, produce and fresh ingredients went out. The leak shows up at month end."
+        "title": "Unclear daily stock & real profit",
+        "body": "You see gross sales, not how much stock moved, what expenses went out, or true profit until month end."
       }
     ]
   },
@@ -100,20 +156,20 @@
     "noJs": "This demo needs JavaScript."
   },
   "features": {
-    "title": "Built for buffet restaurants",
-    "sub": "Every screen below is a real screenshot from the demo shop.",
+    "title": "Real features built for all 4 modes",
+    "sub": "Live screens from the demo shop, plus V2 upgrades across counter, kitchen, and branch ops.",
     "items": [
       {
         "key": "per-head",
         "icon": "timer",
-        "title": "Per-head pricing with a timer",
-        "body": "Pick a package, enter adults, kids and toddlers. Prices and the countdown are automatic; tables over time turn red."
+        "title": "Per-head pricing, timers & fast counter POS",
+        "body": "Buffet shops track adult/child counts and timers; cafes and retail get item modifiers, per-item notes, and fixed or % bill discounts."
       },
       {
         "key": "tables",
         "icon": "layout-grid",
-        "title": "Every zone on one screen",
-        "body": "See which tables are free and which are waiting for the bill, split by indoor, terrace and VIP."
+        "title": "Every zone & optional QR + KDS",
+        "body": "See free, overtime, and billing tables across zones with move, merge, and split—or enable table QR self-ordering straight to Kitchen Display."
       },
       {
         "key": "tax",
@@ -124,8 +180,8 @@
       {
         "key": "stock",
         "icon": "package-check",
-        "title": "Closing stock count",
-        "body": "Count only what's left. Usage is worked out for you, and low or out-of-stock items are flagged."
+        "title": "Ingredient & product stock tracking",
+        "body": "Count remaining ingredients at close in buffet mode, or add/set product stock quantities and log daily expenses in counter and retail modes."
       },
       {
         "key": "shift",
@@ -136,8 +192,31 @@
       {
         "key": "report",
         "icon": "trending-up",
-        "title": "Daily profit",
-        "body": "Close the day and see sales, ingredient cost and profit for that day. No waiting for month end."
+        "title": "Daily profit & multi-branch switcher",
+        "body": "See daily sales, cost, and profit right after closing, and switch between multiple shops or branches from a single owner account."
+      }
+    ],
+    "highlightsTitle": "More capabilities included in KepToh POS V2",
+    "highlights": [
+      {
+        "icon": "qr-code",
+        "title": "Table QR + Kitchen Display (KDS)",
+        "body": "Guests scan the table QR to order directly; orders appear live on the kitchen screen and sync to the bill."
+      },
+      {
+        "icon": "printer",
+        "title": "58/80mm Thermal & Queue Printing",
+        "body": "Connect via Bluetooth, USB, or Wi-Fi for crisp Thai raster slips, custom shop logos, and drink queue tickets."
+      },
+      {
+        "icon": "sparkles",
+        "title": "Ready-to-Sell Menu Templates",
+        "body": "Pick your shop mode during setup and import starter menus tailored to your business in seconds."
+      },
+      {
+        "icon": "building-2",
+        "title": "Multi-Shop & Branch Switcher",
+        "body": "Owners can create multiple branches and switch between shops, reports, and staff settings in one account."
       }
     ]
   },
@@ -181,8 +260,8 @@
       },
       {
         "icon": "settings",
-        "title": "Set up the shop",
-        "body": "Shop name, buffet packages, prices and tax details."
+        "title": "Choose mode & set up shop",
+        "body": "Pick 1 of 4 modes, load ready-to-sell menu templates, then set prices, printers, and tax details."
       },
       {
         "icon": "link-2",
@@ -204,12 +283,20 @@
     "title": "Common questions",
     "items": [
       {
-        "q": "What types of buffet restaurants does it support?",
-        "a": "Every kind of buffet: Thai BBQ (mookata), shabu, grill, steak buffet, salad bar or general food buffets. It is built for per-head pricing (adult, child, toddler), table timers and table zones."
+        "q": "What types of shops does KepToh POS V2 support? Can it manage multiple branches?",
+        "a": "KepToh POS V2 supports 4 business modes: Classic Buffet, QR Buffet + Kitchen Display (KDS), Cafe & Drink Stall, and Restaurant or Retail POS. Owners can manage and switch across multiple branches from a single account."
+      },
+      {
+        "q": "Which thermal printers work? Can it print queue tickets and a shop logo?",
+        "a": "It supports 58mm and 80mm thermal printers over Bluetooth (BLE), USB, and Wi-Fi. Receipts render as crisp Thai raster graphics and can include your custom shop logo, drink queue tickets, and Thai tax invoices."
+      },
+      {
+        "q": "How do QR table ordering and Kitchen Display (KDS) work?",
+        "a": "In QR Buffet mode, each table gets a QR code so guests can place orders from their phone. Orders appear immediately on the KDS screen for prep and serving tracking, linked directly to the table bill."
       },
       {
         "q": "Does it work offline? What happens if the internet drops?",
-        "a": "Yes. If the connection drops you can still open tables and issue bills. Bills are stored on the device and sync automatically when the internet returns."
+        "a": "Yes. If the connection drops you can still open tables, ring up counter orders, and issue bills. Bills are stored on the device and sync automatically when the internet returns."
       },
       {
         "q": "Can it issue abbreviated and full tax invoices?",
@@ -230,16 +317,15 @@
     ]
   },
   "final": {
-    "title": "Open your first table",
+    "title": "Try it in your shop today",
     "sub": "Free during launch. No card needed."
   },
   "footer": {
-    "tagline": "POS for all types of buffet restaurants",
+    "tagline": "Offline-first POS for buffet, cafe, restaurant & retail shops",
     "contact": "Contact",
     "line": "LINE",
     "phone": "Phone",
     "email": "Email",
-    "placeholderNote": "Contact details are placeholders and will be updated before launch.",
     "privacy": "Privacy policy",
     "rights": "All rights reserved"
   },

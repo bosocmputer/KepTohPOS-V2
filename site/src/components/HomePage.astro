@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Header from './Header.astro';
 import Hero from './Hero.astro';
+import BusinessModes from './BusinessModes.astro';
 import Pain from './Pain.astro';
 import OfflineDemo from './OfflineDemo.astro';
 import Features from './Features.astro';
@@ -19,6 +20,7 @@ const { locale } = Astro.props as { locale: Locale };
   <Header locale={locale} />
   <main id="main">
     <Hero locale={locale} />
+    <BusinessModes locale={locale} />
     <Pain locale={locale} />
     <OfflineDemo locale={locale} />
     <Features locale={locale} />
