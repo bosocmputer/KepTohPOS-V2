@@ -268,7 +268,6 @@ class _ServiceRequestCard extends StatelessWidget {
             label: 'เรียบร้อย',
             icon: 'check',
             kind: BtnKind.primary,
-            size: BtnSize.sm,
             loading: busy,
             onPressed: onResolve,
           ),
@@ -451,7 +450,68 @@ class KitchenOrderCard extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final (statusLabel, statusTone) = _statusBadge();
     final isActive = order.status == 'pending' || order.status == 'preparing';
-    final borderColor = order.status == 'pending' ? t.primary : t.line;
+    final elapsedMins = now.difference(order.createdAt).inMinutes;
+    final isSlaOverdue = isActive && elapsedMins >= 15;
+    final isSlaWarning = isActive && elapsedMins >= 10 && elapsedMins < 15;
+    final borderColor = isSlaOverdue
+        ? t.danger
+        : (order.status == 'pending' ? t.primary : t.line);
+    final borderWidth = isSlaOverdue
+        ? AppDimensions.borderBold
+        : (order.status == 'pending'
+              ? AppDimensions.borderThick
+              : AppDimensions.borderThin);
+    final timeColor = isSlaOverdue
+        ? t.dangerInk
+        : (isSlaWarning ? t.primaryInk : t.muted);
+    final timeRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AppIcon('clock', size: AppDimensions.iconXs, color: timeColor),
+        const SizedBox(width: AppDimensions.space1),
+        Flexible(
+          child: Text(
+            '${thTime(order.createdAt.toIso8601String())} น. '
+            '· ${formatKitchenElapsed(order.createdAt, now)}',
+            style: tt.bodySmall?.copyWith(
+              color: timeColor,
+              fontWeight: (isSlaOverdue || isSlaWarning)
+                  ? FontWeight.w700
+                  : null,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
+    );
+    final timeIndicator = isSlaOverdue
+        ? Container(
+            key: ValueKey('kitchen-sla-overdue-${order.id}'),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.space2,
+              vertical: AppDimensions.space1,
+            ),
+            decoration: BoxDecoration(
+              color: t.dangerSoft,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+              border: Border.all(color: t.danger),
+            ),
+            child: timeRow,
+          )
+        : (isSlaWarning
+              ? Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppDimensions.space2,
+                    vertical: AppDimensions.space1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.primarySoft,
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+                    border: Border.all(color: t.primarySoft2),
+                  ),
+                  child: timeRow,
+                )
+              : timeRow);
 
     return Container(
       key: ValueKey('kitchen-order-${order.id}'),
@@ -459,12 +519,7 @@ class KitchenOrderCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: t.surface,
         borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-        border: Border.all(
-          color: borderColor,
-          width: order.status == 'pending'
-              ? AppDimensions.borderThick
-              : AppDimensions.borderThin,
-        ),
+        border: Border.all(color: borderColor, width: borderWidth),
         boxShadow: t.shadows,
       ),
       child: Column(
@@ -501,23 +556,7 @@ class KitchenOrderCard extends StatelessWidget {
             runSpacing: AppDimensions.space1,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AppIcon('clock', size: AppDimensions.iconXs, color: t.muted),
-                  const SizedBox(width: AppDimensions.space1),
-                  Text(
-                    '${thTime(order.createdAt.toIso8601String())} น. '
-                    '· ${formatKitchenElapsed(order.createdAt, now)}',
-                    style: tt.bodySmall?.copyWith(
-                      color: t.muted,
-                      fontFeatures: const <FontFeature>[
-                        FontFeature.tabularFigures(),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+              timeIndicator,
               if (order.submittedBy.trim().isNotEmpty)
                 Text(
                   '· โดย ${order.submittedBy.trim()}',
@@ -564,9 +603,8 @@ class KitchenOrderCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: AppDimensions.space4),
-          Wrap(
-            spacing: AppDimensions.space2,
-            runSpacing: AppDimensions.space2,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (order.status == 'pending')
                 Btn(
@@ -574,7 +612,8 @@ class KitchenOrderCard extends StatelessWidget {
                   label: 'เริ่มทำ',
                   icon: 'flame',
                   kind: BtnKind.primary,
-                  size: BtnSize.sm,
+                  size: BtnSize.lg,
+                  block: true,
                   loading: busy,
                   onPressed: onStartPreparing,
                 ),
@@ -584,27 +623,44 @@ class KitchenOrderCard extends StatelessWidget {
                   label: 'เสิร์ฟแล้ว',
                   icon: 'check',
                   kind: BtnKind.primary,
-                  size: BtnSize.sm,
+                  size: BtnSize.lg,
+                  block: true,
                   loading: busy,
                   onPressed: onMarkServed,
                 ),
-              Btn(
-                key: ValueKey('kitchen-print-${order.id}'),
-                label: 'พิมพ์ใบครัว',
-                icon: 'printer',
-                size: BtnSize.sm,
-                disabled: busy,
-                onPressed: onPrint,
-              ),
-              if (isActive)
+              if (isActive) ...[
+                const SizedBox(height: AppDimensions.space2_5),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Btn(
+                        key: ValueKey('kitchen-print-${order.id}'),
+                        label: 'พิมพ์ใบครัว',
+                        icon: 'printer',
+                        block: true,
+                        disabled: busy,
+                        onPressed: onPrint,
+                      ),
+                    ),
+                    const SizedBox(width: AppDimensions.space3),
+                    Btn(
+                      key: ValueKey('kitchen-cancel-${order.id}'),
+                      label: 'ยกเลิก',
+                      icon: 'x',
+                      kind: BtnKind.danger,
+                      disabled: busy,
+                      onPressed: onCancel,
+                    ),
+                  ],
+                ),
+              ] else
                 Btn(
-                  key: ValueKey('kitchen-cancel-${order.id}'),
-                  label: 'ยกเลิก',
-                  icon: 'x',
-                  kind: BtnKind.danger,
-                  size: BtnSize.sm,
+                  key: ValueKey('kitchen-print-${order.id}'),
+                  label: 'พิมพ์ใบครัว',
+                  icon: 'printer',
+                  block: true,
                   disabled: busy,
-                  onPressed: onCancel,
+                  onPressed: onPrint,
                 ),
             ],
           ),

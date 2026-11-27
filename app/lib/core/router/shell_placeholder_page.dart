@@ -203,11 +203,20 @@ class _ShellPlaceholderPageState extends State<ShellPlaceholderPage> {
       );
     }
 
+    final stockPosState = stockCubit?.state.posState ?? repo?.state;
+    final pageTitle = viewId == 'stock' && stockPosState != null
+        ? (StockState.isProductsOnly(stockPosState)
+              ? 'สต็อกสินค้า'
+              : (!modeProfile.useBuffetPackages
+                    ? 'สต็อก & วัตถุดิบ'
+                    : widget.viewSpec.title))
+        : widget.viewSpec.title;
+
     return Stack(
       children: [
         AppShell(
           activeViewId: viewId,
-          pageTitle: widget.viewSpec.title,
+          pageTitle: pageTitle,
           staffName: me.name,
           staffRole: me.role,
           seesCosts: me.seesCosts,

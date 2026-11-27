@@ -41,67 +41,91 @@ class ShiftPage extends StatelessWidget {
 
         return Stack(
           children: [
-            SingleChildScrollView(
-              padding: const EdgeInsets.all(AppDimensions.space6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (shift != null && st != null)
-                    _ActiveShiftCard(shift: shift, stats: st, state: state)
-                  else
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: tokens.surface,
-                        borderRadius: BorderRadius.circular(AppDimensions.r),
-                        border: Border.all(color: tokens.line),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final screenW = constraints.maxWidth;
+                final isMobile = screenW <= 640;
+                return SingleChildScrollView(
+                  padding: EdgeInsets.all(AppDimensions.pagePadding(screenW)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (shift != null && st != null)
+                        _ActiveShiftCard(
+                          shift: shift,
+                          stats: st,
+                          state: state,
+                          isMobile: isMobile,
+                        )
+                      else
+                        Container(
+                          padding: EdgeInsets.all(
+                            isMobile ? AppDimensions.space4 : 20,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tokens.surface,
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.r,
+                            ),
+                            border: Border.all(color: tokens.line),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                'ยังไม่เปิดกะ',
-                                style: Theme.of(context).textTheme.displaySmall,
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      'ยังไม่เปิดกะ',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .displaySmall,
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppDimensions.space2),
+                                  const Pill(label: 'ปิดอยู่'),
+                                ],
                               ),
-                              const Pill(label: 'ปิดอยู่'),
+                              const SizedBox(height: 8),
+                              OpenShiftForm(
+                                staffId: staffId,
+                                staffName: staffName,
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          OpenShiftForm(staffId: staffId, staffName: staffName),
+                        ),
+                      if (shift != null && state.openTablesList.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        OwingTablesBanner(
+                          state: state,
+                          onGoTables: onGoTables ?? () {},
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      PageHeader(
+                        title: 'ประวัติกะ (14 กะล่าสุด)',
+                        actions: [
+                          if (state.history.isNotEmpty)
+                            Pill(
+                              tone: PillTone.green,
+                              label:
+                                  'ยอดตรง $exactCount/${state.history.length} กะ',
+                            ),
+                          if (diffCount > 0)
+                            Pill(
+                              tone: PillTone.red,
+                              label: 'มีส่วนต่าง $diffCount กะ',
+                            ),
                         ],
                       ),
-                    ),
-                  if (shift != null && state.openTablesList.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    OwingTablesBanner(
-                      state: state,
-                      onGoTables: onGoTables ?? () {},
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  PageHeader(
-                    title: 'ประวัติกะ (14 กะล่าสุด)',
-                    actions: [
-                      if (state.history.isNotEmpty)
-                        Pill(
-                          tone: PillTone.green,
-                          label:
-                              'ยอดตรง $exactCount/${state.history.length} กะ',
-                        ),
-                      if (diffCount > 0)
-                        Pill(
-                          tone: PillTone.red,
-                          label: 'มีส่วนต่าง $diffCount กะ',
-                        ),
+                      const SizedBox(height: 12),
+                      ShiftHistoryTable(state: state),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  ShiftHistoryTable(state: state),
-                ],
-              ),
+                );
+              },
             ),
             if (state.confirmClose && shift != null && st != null)
               ColoredBox(
@@ -139,11 +163,17 @@ class ShiftPage extends StatelessWidget {
 }
 
 class _ActiveShiftCard extends StatelessWidget {
-  const new({required this.shift, required this.stats, required this.state});
+  const new({
+    required this.shift,
+    required this.stats,
+    required this.state,
+    this.isMobile = false,
+  });
 
   final ShiftRecord shift;
   final ShiftStats stats;
   final ShiftState state;
+  final bool isMobile;
 
   @override
   Widget build(BuildContext context) {
@@ -162,49 +192,83 @@ class _ActiveShiftCard extends StatelessWidget {
                 : '${diff > 0 ? "เกิน " : "ขาด "}${baht(diff.abs(), 2)}',
           )
         : const Pill(label: 'รอระบุยอดนับจริง');
+    final closeDisabled =
+        state.countedValue == null || state.openTablesList.isNotEmpty;
+    Future<void> onClosePressed() async {
+      if (await confirmWithPendingSync(context, action: 'ปิดกะ')) {
+        bloc.add(const ShiftConfirmCloseToggled(show: true));
+      }
+    }
+
     final closeBtn = Btn(
       key: const ValueKey('close-shift-btn'),
       label: 'ปิดกะ',
       kind: BtnKind.dark,
-      disabled: state.countedValue == null || state.openTablesList.isNotEmpty,
-      onPressed: () async {
-        if (await confirmWithPendingSync(context, action: 'ปิดกะ')) {
-          bloc.add(const ShiftConfirmCloseToggled(show: true));
-        }
-      },
+      block: isMobile,
+      disabled: closeDisabled,
+      onPressed: onClosePressed,
+    );
+    final countedInput = SizedBox(
+      width: isMobile ? double.infinity : 240,
+      child: AppTextInput(
+        key: const ValueKey('shift-counted-input'),
+        value: fmtInputNum(state.countedInput),
+        placeholder: 'ระบุยอดที่นับได้',
+        suffixText: '฿',
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: (v) =>
+            bloc.add(ShiftCountedInputChanged(v.replaceAll(',', ''))),
+      ),
+    );
+    final fillExpectedBtn = Btn(
+      key: const ValueKey('shift-fill-expected-btn'),
+      label: 'ตรงตามระบบ (${baht(stats.expected)})',
+      onPressed: () =>
+          bloc.add(ShiftCountedInputChanged(bahtInputText(stats.expected))),
+    );
+    final clearBtn = Btn(
+      key: const ValueKey('shift-clear-counted-btn'),
+      label: 'ล้างค่า',
+      icon: 'x',
+      kind: BtnKind.ghost,
+      onPressed: () => bloc.add(const ShiftCountedInputChanged('')),
     );
     final controls = <Widget>[
-      SizedBox(
-        width: 240,
-        child: AppTextInput(
-          key: const ValueKey('shift-counted-input'),
-          value: fmtInputNum(state.countedInput),
-          placeholder: 'ระบุยอดที่นับได้',
-          suffixText: '฿',
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (v) =>
-              bloc.add(ShiftCountedInputChanged(v.replaceAll(',', ''))),
-        ),
-      ),
-      Btn(
-        key: const ValueKey('shift-fill-expected-btn'),
-        label: 'ตรงตามระบบ (${baht(stats.expected)})',
-        onPressed: () =>
-            bloc.add(ShiftCountedInputChanged(bahtInputText(stats.expected))),
-      ),
-      if (state.countedInput.isNotEmpty)
-        Btn(
-          key: const ValueKey('shift-clear-counted-btn'),
-          label: 'ล้างค่า',
-          icon: 'x',
-          kind: BtnKind.ghost,
-          onPressed: () => bloc.add(const ShiftCountedInputChanged('')),
-        ),
+      countedInput,
+      fillExpectedBtn,
+      if (state.countedInput.isNotEmpty) clearBtn,
       diffPill,
     ];
+    final titleBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'กะปัจจุบัน · ${state.staffNameOf(shift.staffId)}',
+          style: textTheme.displaySmall,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'เปิดเมื่อ ${thDate(openedDate)} '
+          '${thTime(shift.openedAt)}',
+          style: textTheme.bodySmall?.copyWith(color: tokens.muted),
+        ),
+      ],
+    );
+    final statusPills = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Pill(
+          tone: PillTone.orange,
+          label: 'ยอดขายรวม ${baht(totalSales)} · ${stats.bills} บิล',
+        ),
+        const Pill(label: 'เปิดอยู่', tone: PillTone.green),
+      ],
+    );
     return Container(
       key: const ValueKey('active-shift-card'),
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(isMobile ? AppDimensions.space4 : 20),
       decoration: BoxDecoration(
         color: tokens.surface,
         borderRadius: BorderRadius.circular(AppDimensions.r),
@@ -214,40 +278,20 @@ class _ActiveShiftCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'กะปัจจุบัน · ${state.staffNameOf(shift.staffId)}',
-                      style: textTheme.displaySmall,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'เปิดเมื่อ ${thDate(openedDate)} '
-                      '${thTime(shift.openedAt)}',
-                      style: textTheme.bodySmall?.copyWith(color: tokens.muted),
-                    ),
-                  ],
-                ),
-              ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Pill(
-                    tone: PillTone.orange,
-                    label: 'ยอดขายรวม ${baht(totalSales)} · ${stats.bills} บิล',
-                  ),
-                  const Pill(label: 'เปิดอยู่', tone: PillTone.green),
-                ],
-              ),
-            ],
-          ),
+          if (isMobile)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppDimensions.space2,
+              children: [titleBlock, statusPills],
+            )
+          else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: titleBlock),
+                statusPills,
+              ],
+            ),
           ShiftStatsGrid(shift: shift, stats: stats),
           Container(
             padding: const EdgeInsets.all(16),
@@ -267,19 +311,39 @@ class _ActiveShiftCard extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                LayoutBuilder(
-                  builder: (context, c) => c.maxWidth < 680
-                      ? Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [...controls, closeBtn],
-                        )
-                      : Row(
-                          spacing: 12,
-                          children: [...controls, const Spacer(), closeBtn],
-                        ),
-                ),
+                if (isMobile)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: AppDimensions.space3,
+                    children: [
+                      countedInput,
+                      Wrap(
+                        spacing: AppDimensions.space2,
+                        runSpacing: AppDimensions.space2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          fillExpectedBtn,
+                          if (state.countedInput.isNotEmpty) clearBtn,
+                          diffPill,
+                        ],
+                      ),
+                      closeBtn,
+                    ],
+                  )
+                else
+                  LayoutBuilder(
+                    builder: (context, c) => c.maxWidth < 680
+                        ? Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [...controls, closeBtn],
+                          )
+                        : Row(
+                            spacing: 12,
+                            children: [...controls, const Spacer(), closeBtn],
+                          ),
+                  ),
               ],
             ),
           ),

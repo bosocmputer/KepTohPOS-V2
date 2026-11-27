@@ -15,19 +15,22 @@ Widget buildSaleMobileBottomBar(
   BuildContext context,
   SaleState state,
   DiningTable tb,
-  ScrollController scrollCtrl,
-) {
+  ScrollController scrollCtrl, {
+  VoidCallback? onTap,
+}) {
   final t = context.tokens;
   final payTotal = state.payOrder.total;
   final s = Theme.of(context).textTheme.bodyMedium
       ?.copyWith(color: t.onPrimary, fontWeight: FontWeight.w700);
   return InkWell(
     key: const ValueKey('mobile-view-order-bar'),
-    onTap: () => scrollCtrl.animateTo(
-      scrollCtrl.position.maxScrollExtent,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOut,
-    ),
+    onTap:
+        onTap ??
+        () => scrollCtrl.animateTo(
+          scrollCtrl.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        ),
     child: ColoredBox(
       color: t.primary,
       child: Padding(

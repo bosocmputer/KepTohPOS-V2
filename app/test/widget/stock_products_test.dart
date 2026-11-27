@@ -130,7 +130,14 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('สต็อกสินค้า'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('shell-header')),
+            matching: find.text('สต็อกสินค้า'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('สต็อกสินค้า'), findsNWidgets(2));
         expect(find.text('ค่าใช้จ่าย'), findsOneWidget);
         expect(find.text('นับของเหลือ'), findsNothing);
         expect(find.text('ซื้อของ'), findsNothing);
@@ -177,7 +184,14 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('สต็อกสินค้า'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('shell-header')),
+            matching: find.text('สต็อกสินค้า'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('สต็อกสินค้า'), findsNWidgets(2));
         expect(find.text('ค่าใช้จ่าย'), findsOneWidget);
         expect(find.text('นับของเหลือ'), findsNothing);
         expect(
@@ -204,6 +218,13 @@ void main() {
         expect(find.text('ค่าใช้จ่าย'), findsOneWidget);
         expect(find.text('คงเหลือ'), findsOneWidget);
         expect(find.text('สต็อกสินค้า'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('shell-header')),
+            matching: find.text('สต็อกวัตถุดิบ'),
+          ),
+          findsOneWidget,
+        );
         expect(
           find.byKey(const ValueKey('stock-date-dropdown')),
           findsOneWidget,

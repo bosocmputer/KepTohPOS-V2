@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/core/layout/shell_bars.dart';
 import 'package:app/core/theme/tokens.dart';
 import 'package:app/core/widgets/widgets.dart';
@@ -38,6 +40,7 @@ class _SalePageState extends State<SalePage> {
   bool _showPosSlipModal = false;
   bool _showTableQrModal = false;
   bool _showJustOpenedQrPrompt = false;
+  bool _mobileSheetOpen = false;
   String? _lastTrackedTableId;
   bool _lastTrackedWasOpen = false;
 
@@ -55,8 +58,11 @@ class _SalePageState extends State<SalePage> {
     super.dispose();
   }
 
-  Widget _buildPanel(SaleState state, {required bool fullHeight}) =>
-      state.step == 'pay'
+  Widget _buildPanel(
+    SaleState state, {
+    required bool fullHeight,
+    BuildContext? sheetContext,
+  }) => state.step == 'pay'
       ? SalePaymentPanel(
           state: state,
           staff: widget.staff,
@@ -66,13 +72,117 @@ class _SalePageState extends State<SalePage> {
           state: state,
           staff: widget.staff,
           fullHeight: fullHeight,
-          onSelectTable: widget.onSelectTable,
-          onOpenNoteModal: () => setState(() => _showNoteModal = true),
-          onOpenRemoveModal: (sel) => setState(() => _removeSelection = sel),
+          onSelectTable: (id) {
+            if (sheetContext != null && Navigator.of(sheetContext).canPop()) {
+              Navigator.of(sheetContext).pop();
+            }
+            widget.onSelectTable(id);
+          },
+          onOpenNoteModal: () {
+            if (sheetContext != null && Navigator.of(sheetContext).canPop()) {
+              Navigator.of(sheetContext).pop();
+            }
+            setState(() => _showNoteModal = true);
+          },
+          onOpenRemoveModal: (sel) {
+            if (sheetContext != null && Navigator.of(sheetContext).canPop()) {
+              Navigator.of(sheetContext).pop();
+            }
+            setState(() => _removeSelection = sel);
+          },
           onOpenPosSlipModal: state.openTable != null
-              ? () => setState(() => _showPosSlipModal = true)
+              ? () {
+                  if (sheetContext != null &&
+                      Navigator.of(sheetContext).canPop()) {
+                    Navigator.of(sheetContext).pop();
+                  }
+                  setState(() => _showPosSlipModal = true);
+                }
               : null,
         );
+
+  Future<void> _openMobileOrderSheet(
+    BuildContext context,
+    SaleBloc bloc,
+  ) async {
+    if (_mobileSheetOpen) return;
+    setState(() => _mobileSheetOpen = true);
+    final sheetH = MediaQuery.sizeOf(context).height * 0.88;
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (sheetCtx) => BlocProvider<SaleBloc>.value(
+          value: bloc,
+          child: BlocConsumer<SaleBloc, SaleState>(
+            listenWhen: (prev, curr) =>
+                prev.settledBillId == null && curr.settledBillId != null,
+            listener: (ctx, _) {
+              if (Navigator.of(ctx).canPop()) {
+                Navigator.of(ctx).pop();
+              }
+            },
+            builder: (ctx, sheetState) {
+              if (sheetState.table == null) {
+                return const SizedBox.shrink();
+              }
+              return SafeArea(
+                top: false,
+                child: Container(
+                  key: const ValueKey('sale-mobile-order-sheet'),
+                  height: sheetH,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: ctx.tokens.surface,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(AppDimensions.radiusLg),
+                    ),
+                    border: Border.all(color: ctx.tokens.line),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(
+                            vertical: AppDimensions.space2,
+                          ),
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: ctx.tokens.line,
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.radiusPill,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: MediaQuery.removePadding(
+                          context: ctx,
+                          removeTop: true,
+                          child: _buildPanel(
+                            sheetState,
+                            fullHeight: true,
+                            sheetContext: ctx,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _mobileSheetOpen = false);
+      }
+    }
+  }
 
   Widget _buildMain(
     SaleState state,
@@ -233,8 +343,10 @@ class _SalePageState extends State<SalePage> {
                               tb,
                               canShowTableQr: canShowTableQr,
                             ),
-                            const SizedBox(height: AppDimensions.space4),
-                            _buildPanel(state, fullHeight: false),
+                            if (!_mobileSheetOpen) ...[
+                              const SizedBox(height: AppDimensions.space4),
+                              _buildPanel(state, fullHeight: false),
+                            ],
                           ],
                         ),
                       ),
@@ -245,6 +357,8 @@ class _SalePageState extends State<SalePage> {
                         state,
                         tb,
                         _mobileScrollCtrl,
+                        onTap: () =>
+                            unawaited(_openMobileOrderSheet(context, bloc)),
                       ),
                   ],
                 );

@@ -82,7 +82,21 @@ class BillsPage extends StatelessWidget {
         builder: (context, constraints) {
           final screenW = constraints.maxWidth;
           final isMobile = screenW <= AppDimensions.mobileBp;
+          final useMobileCards = screenW <= 640;
           final pagePad = AppDimensions.pagePadding(screenW);
+          final emptyWidget = state.loading
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 28),
+                  child: Center(
+                    child: WalkingOrangeLoader(label: 'กำลังโหลดบิล…'),
+                  ),
+                )
+              : Empty(
+                  title: 'ไม่มีบิล',
+                  text: state.olderFailed
+                      ? 'ต้องออนไลน์เพื่อดูบิลย้อนหลัง'
+                      : 'ยังไม่มีรายการขายตามเงื่อนไขที่เลือก',
+                );
           return Stack(
             children: [
               SingleChildScrollView(
@@ -141,156 +155,181 @@ class BillsPage extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: AppDimensions.space4),
-                    PosDataTable<BillRecord>(
-                      rows: state.pagedBills,
-                      onRowTap: (b) => cubit.selectBill(b.id),
-                      empty: state.loading
-                          ? const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 28),
-                              child: Center(
-                                child: WalkingOrangeLoader(
-                                  label: 'กำลังโหลดบิล…',
-                                ),
-                              ),
-                            )
-                          : Empty(
-                              title: 'ไม่มีบิล',
-                              text: state.olderFailed
-                                  ? 'ต้องออนไลน์เพื่อดูบิลย้อนหลัง'
-                                  : 'ยังไม่มีรายการขายตามเงื่อนไขที่เลือก',
+                    if (useMobileCards)
+                      if (state.loading || state.pagedBills.isEmpty)
+                        Container(
+                          decoration: BoxDecoration(
+                            color: t.surface,
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.r,
                             ),
-                      columns: [
-                        DataTableCol<BillRecord>(
-                          key: 'no',
-                          label: 'เลขที่',
-                          flex: 3,
-                          cellBuilder: (_, b) => Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: AppDimensions.space1_5,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  b.no,
-                                  key: ValueKey('bill-row-no-${b.id}'),
-                                  overflow: TextOverflow.ellipsis,
-                                  style: rowBold(b),
-                                ),
-                              ),
-                              if (b.isFullInvoice)
-                                const Pill(
-                                  label: 'เต็มรูป',
-                                  tone: PillTone.green,
-                                ),
-                              if (b.voided)
-                                const Pill(label: 'ยกเลิก', tone: PillTone.red),
-                              BillSyncBadge(billId: b.id),
-                            ],
+                            border: Border.all(color: t.line),
                           ),
-                        ),
-                        DataTableCol<BillRecord>(
-                          key: 'at',
-                          label: 'เวลา',
-                          cellBuilder: (_, b) =>
-                              Text(thTime(b.at), style: tabular),
-                        ),
-                        if (showTableCol)
+                          child: emptyWidget,
+                        )
+                      else
+                        Column(
+                          key: const ValueKey('bills-mobile-list'),
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (
+                              var i = 0;
+                              i < state.pagedBills.length;
+                              i++
+                            ) ...[
+                              if (i > 0)
+                                const SizedBox(height: AppDimensions.space2_5),
+                              _MobileBillCard(
+                                bill: state.pagedBills[i],
+                                profile: profile,
+                                showTableCol: showTableCol,
+                                onTap: () =>
+                                    cubit.selectBill(state.pagedBills[i].id),
+                              ),
+                            ],
+                          ],
+                        )
+                    else
+                      PosDataTable<BillRecord>(
+                        rows: state.pagedBills,
+                        onRowTap: (b) => cubit.selectBill(b.id),
+                        empty: emptyWidget,
+                        columns: [
                           DataTableCol<BillRecord>(
-                            key: 'table',
-                            label: profile.useTables ? 'โต๊ะ' : 'คิว',
-                            cellBuilder: (_, b) => oneLine(
-                              profile.useTables
-                                  ? b.tableName
-                                  : (b.queueNo != null
-                                        ? 'คิว #${padInt(b.queueNo!)}'
-                                        : b.tableName),
-                              rowBold(b),
+                            key: 'no',
+                            label: 'เลขที่',
+                            flex: 3,
+                            cellBuilder: (_, b) => Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: AppDimensions.space1_5,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    b.no,
+                                    key: ValueKey('bill-row-no-${b.id}'),
+                                    overflow: TextOverflow.ellipsis,
+                                    style: rowBold(b),
+                                  ),
+                                ),
+                                if (b.isFullInvoice)
+                                  const Pill(
+                                    label: 'เต็มรูป',
+                                    tone: PillTone.green,
+                                  ),
+                                if (b.voided)
+                                  const Pill(
+                                    label: 'ยกเลิก',
+                                    tone: PillTone.red,
+                                  ),
+                                BillSyncBadge(billId: b.id),
+                              ],
                             ),
                           ),
-                        if (showBuffetHeads)
                           DataTableCol<BillRecord>(
-                            key: 'heads',
-                            label: 'ลูกค้า',
-                            cellBuilder: (_, b) => oneLine(
-                              '${b.heads.a + b.heads.c + b.heads.f} คน',
-                              tabular,
+                            key: 'at',
+                            label: 'เวลา',
+                            cellBuilder: (_, b) =>
+                                Text(thTime(b.at), style: tabular),
+                          ),
+                          if (showTableCol)
+                            DataTableCol<BillRecord>(
+                              key: 'table',
+                              label: profile.useTables ? 'โต๊ะ' : 'คิว',
+                              cellBuilder: (_, b) => oneLine(
+                                profile.useTables
+                                    ? b.tableName
+                                    : (b.queueNo != null
+                                          ? 'คิว #${padInt(b.queueNo!)}'
+                                          : b.tableName),
+                                rowBold(b),
+                              ),
+                            ),
+                          if (showBuffetHeads)
+                            DataTableCol<BillRecord>(
+                              key: 'heads',
+                              label: 'ลูกค้า',
+                              cellBuilder: (_, b) => oneLine(
+                                '${b.heads.a + b.heads.c + b.heads.f} คน',
+                                tabular,
+                              ),
+                            ),
+                          DataTableCol<BillRecord>(
+                            key: 'method',
+                            label: 'ชำระโดย',
+                            flex: 2,
+                            cellBuilder: (_, b) => Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: AppDimensions.space1_5,
+                              children: [
+                                AppIcon(
+                                  billsMethodIcon(b.methodType),
+                                  size: 14,
+                                  color: t.muted,
+                                ),
+                                Flexible(
+                                  child: Text(
+                                    (b.bankAccountInfo ?? '').isNotEmpty
+                                        ? '${b.methodName} · '
+                                              '${b.bankAccountInfo}'
+                                        : b.methodName,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        DataTableCol<BillRecord>(
-                          key: 'method',
-                          label: 'ชำระโดย',
-                          flex: 2,
-                          cellBuilder: (_, b) => Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: AppDimensions.space1_5,
-                            children: [
-                              AppIcon(
-                                billsMethodIcon(b.methodType),
-                                size: 14,
-                                color: t.muted,
-                              ),
-                              Flexible(
-                                child: Text(
-                                  (b.bankAccountInfo ?? '').isNotEmpty
-                                      ? '${b.methodName} · ${b.bankAccountInfo}'
-                                      : b.methodName,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
+                          DataTableCol<BillRecord>(
+                            key: 'staff',
+                            label: 'แคชเชียร์',
+                            cellBuilder: (_, b) => oneLine(b.staffName),
                           ),
-                        ),
-                        DataTableCol<BillRecord>(
-                          key: 'staff',
-                          label: 'แคชเชียร์',
-                          cellBuilder: (_, b) => oneLine(b.staffName),
-                        ),
-                        DataTableCol<BillRecord>(
-                          key: 'total',
-                          label: 'ยอด',
-                          flex: 2,
-                          align: ColAlign.right,
-                          cellBuilder: (_, b) => Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: AppDimensions.space1_5,
-                            children: [
-                              Text(
-                                baht(b.total, 2),
-                                textAlign: TextAlign.right,
-                                style: rowBold(b)?.copyWith(
-                                  decoration: b.voided
-                                      ? TextDecoration.lineThrough
-                                      : null,
+                          DataTableCol<BillRecord>(
+                            key: 'total',
+                            label: 'ยอด',
+                            flex: 2,
+                            align: ColAlign.right,
+                            cellBuilder: (_, b) => Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: AppDimensions.space1_5,
+                              children: [
+                                Text(
+                                  baht(b.total, 2),
+                                  textAlign: TextAlign.right,
+                                  style: rowBold(b)?.copyWith(
+                                    decoration: b.voided
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                '›',
-                                style: tabular?.copyWith(color: t.muted),
-                              ),
-                            ],
+                                Text(
+                                  '›',
+                                  style: tabular?.copyWith(color: t.muted),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                      footerCells: state.pagedBills.isEmpty
-                          ? null
-                          : [
-                              Text(
-                                'รวม (${state.okBills.length} บิล)',
-                                style: boldInk,
-                              ),
-                              const SizedBox.shrink(),
-                              if (showTableCol) const SizedBox.shrink(),
-                              if (showBuffetHeads)
-                                Text('$totalHeads คน', style: boldInk),
-                              const SizedBox.shrink(),
-                              const SizedBox.shrink(),
-                              Text(
-                                baht(state.totalSales, 2),
-                                textAlign: TextAlign.right,
-                                style: boldInk?.copyWith(color: t.successInk),
-                              ),
-                            ],
-                    ),
+                        ],
+                        footerCells: state.pagedBills.isEmpty
+                            ? null
+                            : [
+                                Text(
+                                  'รวม (${state.okBills.length} บิล)',
+                                  style: boldInk,
+                                ),
+                                const SizedBox.shrink(),
+                                if (showTableCol) const SizedBox.shrink(),
+                                if (showBuffetHeads)
+                                  Text('$totalHeads คน', style: boldInk),
+                                const SizedBox.shrink(),
+                                const SizedBox.shrink(),
+                                Text(
+                                  baht(state.totalSales, 2),
+                                  textAlign: TextAlign.right,
+                                  style: boldInk?.copyWith(color: t.successInk),
+                                ),
+                              ],
+                      ),
                     const SizedBox(height: AppDimensions.space3),
                     Pagination(
                       page: state.currentPage,
@@ -322,6 +361,137 @@ class BillsPage extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _MobileBillCard extends StatelessWidget {
+  const new({
+    required this.bill,
+    required this.profile,
+    required this.showTableCol,
+    required this.onTap,
+  });
+
+  final BillRecord bill;
+  final ShopModeProfile profile;
+  final bool showTableCol;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final tt = Theme.of(context).textTheme;
+    const tabFeat = <FontFeature>[FontFeature.tabularFigures()];
+    final numberStyle = tt.bodyMedium?.copyWith(
+      color: bill.voided ? t.muted : t.ink,
+      fontWeight: FontWeight.w700,
+      fontFeatures: tabFeat,
+    );
+    final metaStyle = tt.bodySmall?.copyWith(
+      color: t.muted,
+      fontFeatures: tabFeat,
+    );
+    final tableOrQueue = profile.useTables
+        ? bill.tableName
+        : (bill.queueNo != null
+              ? 'คิว #${padInt(bill.queueNo!)}'
+              : bill.tableName);
+
+    return Material(
+      color: t.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+        side: BorderSide(color: t.line),
+      ),
+      child: InkWell(
+        key: ValueKey('bill-card-${bill.id}'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: AppDimensions.tap),
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimensions.space3_5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: AppDimensions.space1_5,
+                        runSpacing: AppDimensions.space1,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            bill.no,
+                            key: ValueKey('bill-row-no-${bill.id}'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: numberStyle,
+                          ),
+                          if (bill.isFullInvoice)
+                            const Pill(label: 'เต็มรูป', tone: PillTone.green),
+                          if (bill.voided)
+                            const Pill(label: 'ยกเลิก', tone: PillTone.red),
+                          BillSyncBadge(billId: bill.id),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppDimensions.space2),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          baht(bill.total, 2),
+                          style: numberStyle?.copyWith(
+                            decoration: bill.voided
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: AppDimensions.space1),
+                        Text('›', style: metaStyle),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppDimensions.space1_5),
+                Wrap(
+                  spacing: AppDimensions.space1_5,
+                  runSpacing: AppDimensions.space1,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(thTime(bill.at), style: metaStyle),
+                    if (showTableCol && tableOrQueue.trim().isNotEmpty) ...[
+                      Text('·', style: metaStyle),
+                      Text(tableOrQueue, style: metaStyle),
+                    ],
+                    Text('·', style: metaStyle),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: AppDimensions.space1,
+                      children: [
+                        AppIcon(
+                          billsMethodIcon(bill.methodType),
+                          size: 13,
+                          color: t.muted,
+                        ),
+                        Text(bill.methodName, style: metaStyle),
+                      ],
+                    ),
+                    if (bill.staffName.trim().isNotEmpty) ...[
+                      Text('·', style: metaStyle),
+                      Text(bill.staffName, style: metaStyle),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
