@@ -61,6 +61,7 @@ CalculatedOrder calcOrder(
         name: '${pkg.name} · ผู้ใหญ่',
         qty: a,
         price: pkg.adultPrice,
+        costSource: 'buffet',
       ),
     );
   }
@@ -71,23 +72,19 @@ CalculatedOrder calcOrder(
         name: '${pkg.name} · เด็ก',
         qty: c,
         price: pkg.childPrice,
+        costSource: 'buffet',
       ),
     );
   }
   if (pkg != null && f > 0) {
     lines.add(
-      const OrderLineItem(
+      OrderLineItem(
         type: 'buffet',
         name: 'เด็กเล็ก (ทานฟรี)',
-        qty: 0,
+        qty: f,
         price: 0,
+        costSource: 'buffet',
       ),
-    );
-    lines[lines.length - 1] = OrderLineItem(
-      type: 'buffet',
-      name: 'เด็กเล็ก (ทานฟรี)',
-      qty: f,
-      price: 0,
     );
   }
   for (final l in addonLines) {

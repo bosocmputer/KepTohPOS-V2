@@ -53,8 +53,8 @@ select tests.set_val('shop_qr', tests.owner_a(
 -- 1..3: drink_stall ready template
 select is(
   (select count(*)::int from addons where shop_id = tests.val('shop_drink')::uuid and not is_sample and cost = 0),
-  8,
-  'drink_stall สร้าง 8 เมนูด้วย is_sample = false และ cost = 0'
+  10,
+  'drink_stall สร้าง 10 เมนู/สินค้าด้วย is_sample = false และ cost = 0'
 );
 select is(
   (select count(*)::int from addons where shop_id = tests.val('shop_drink')::uuid and image_url like '/images/templates/%.webp' and jsonb_array_length(modifier_groups) = 3),
@@ -161,7 +161,7 @@ select tests.owner_a(
 -- 19
 select is(
   (select count(*)::int from addons where shop_id = tests.val('shop_legacy')::uuid and is_sample and cost > 0),
-  8,
+  10,
   'p_as_sample => true ยังรองรับการสร้างข้อมูลตัวอย่างแบบเดิม (is_sample = true, cost > 0)'
 );
 -- 20

@@ -47,6 +47,11 @@ String? checkSetupDeleteGuard(
       if (used.isNotEmpty) {
         return 'ยังมีวัตถุดิบที่ผูกกับแหล่งซื้อนี้อยู่ (${used.join(', ')})';
       }
+    case 'ingredients':
+      final usedInRecipes = s.addonRecipes.any((r) => r.ingredientId == id);
+      if (usedInRecipes) {
+        return 'ยังมีสูตรเมนูที่ใช้วัตถุดิบนี้อยู่ กรุณาลบออกจากสูตรก่อน';
+      }
     case 'tables':
       if (s.openTables.containsKey(id)) {
         return 'โต๊ะนี้กำลังเปิดอยู่ ปิดโต๊ะก่อนลบ';
@@ -237,6 +242,7 @@ SetupCrudResult deleteFromSetupSection(
       s.packages.removeWhere((x) => x.id == id);
     case 'addons':
       s.addons.removeWhere((x) => x.id == id);
+      s.addonRecipes.removeWhere((r) => r.addonId == id);
     case 'ingredients':
       s.ingredients.removeWhere((x) => x.id == id);
     case 'suppliers':

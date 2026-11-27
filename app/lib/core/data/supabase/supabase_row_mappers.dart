@@ -70,6 +70,7 @@ AddonItem addonFromRow(Row r, int cost) => AddonItem(
   price: _i(r['price']),
   cost: cost,
   stock: _i(r['stock']),
+  stockMode: (r['stock_mode'] as String?) ?? 'tracked',
   active: r['active'] as bool,
   isSample: (r['is_sample'] as bool?) ?? false,
   modifierGroups: r['modifier_groups'] is List<dynamic>
@@ -80,6 +81,15 @@ AddonItem addonFromRow(Row r, int cost) => AddonItem(
       : const <ModifierGroup>[],
   imageUrl: (r['image_url'] as String?) ?? '',
   barcode: (r['barcode'] as String?) ?? '',
+);
+
+/// Maps an `addon_recipes` row to [AddonRecipeItem].
+AddonRecipeItem addonRecipeFromRow(Row r) => AddonRecipeItem(
+  id: _s(r['id']),
+  addonId: _s(r['addon_id']),
+  modifierOptionId: (r['modifier_option_id'] as String?) ?? '',
+  ingredientId: _s(r['ingredient_id']),
+  qty: _d(r['qty']),
 );
 
 /// Maps a `suppliers` row.
@@ -195,21 +205,27 @@ BillRecord billFromRow(Row r, List<OrderLineItem> lines) => BillRecord(
 );
 
 /// Maps a `bill_lines` row; [cost] comes from manager-only data.
-OrderLineItem lineFromRow(Row r, int? cost) => OrderLineItem(
-  type: _s(r['type']),
-  id: r['item_id'] as String?,
-  name: _s(r['name']),
-  qty: _i(r['qty']),
-  price: _i(r['price']),
-  cost: cost,
-  modifiers: r['modifiers'] is List<dynamic>
-      ? (r['modifiers'] as List<dynamic>)
-            .cast<Row>()
-            .map(SelectedModifier.fromJson)
-            .toList()
-      : const <SelectedModifier>[],
-  note: (r['note'] as String?) ?? '',
-);
+OrderLineItem lineFromRow(Row r, int? cost) {
+  final type = _s(r['type']);
+  return OrderLineItem(
+    type: type,
+    id: r['item_id'] as String?,
+    name: _s(r['name']),
+    qty: _i(r['qty']),
+    price: _i(r['price']),
+    cost: cost,
+    costSource:
+        (r['cost_source'] as String?) ??
+        (type == 'buffet' ? 'buffet' : 'addon'),
+    modifiers: r['modifiers'] is List<dynamic>
+        ? (r['modifiers'] as List<dynamic>)
+              .cast<Row>()
+              .map(SelectedModifier.fromJson)
+              .toList()
+        : const <SelectedModifier>[],
+    note: (r['note'] as String?) ?? '',
+  );
+}
 
 /// Maps a `shifts` row.
 ShiftRecord shiftFromRow(Row r) => ShiftRecord(

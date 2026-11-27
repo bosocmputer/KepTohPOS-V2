@@ -303,6 +303,13 @@ abstract class PosRepository implements PosSetupCommands {
     DateTime? now,
   });
 
+  /// Replaces the Bill-of-Materials recipe lines for [addonId], restricted to
+  /// `owner` / `manager`, and returns the number of saved recipe lines.
+  Future<int> saveAddonRecipe({
+    required String addonId,
+    required List<AddonRecipeItem> items,
+  });
+
   /// Saves the theme mode and/or palette to the shop settings.
   Future<void> saveThemePreference({String? mode, String? palette});
 

@@ -138,7 +138,7 @@ class SaleAddonsGrid extends StatelessWidget {
                   showCategoryPill: false,
                   imageHeight: x.imageUrl.trim().isNotEmpty ? 116 : 60,
                   price: x.price,
-                  stock: x.stock,
+                  stock: x.stockMode == 'tracked' ? x.stock : null,
                   selected: (state.ad[x.id] ?? 0) > 0,
                   trailingFooter: (state.ad[x.id] ?? 0) > 0
                       ? PosStepper(
@@ -150,7 +150,7 @@ class SaleAddonsGrid extends StatelessWidget {
                           ),
                         )
                       : null,
-                  onTap: x.stock > 0
+                  onTap: (x.stockMode != 'tracked' || x.stock > 0)
                       ? () => bloc.add(SaleAddonIncremented(x.id))
                       : null,
                 ),

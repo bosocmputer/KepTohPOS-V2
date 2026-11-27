@@ -85,6 +85,7 @@ class AddonItem {
     required this.price,
     required this.cost,
     required this.stock,
+    this.stockMode = 'tracked',
     this.active = true,
     this.isSample = false,
     this.modifierGroups = const <ModifierGroup>[],
@@ -101,6 +102,8 @@ class AddonItem {
       price: (json['price'] as num).toInt(),
       cost: (json['cost'] as num).toInt(),
       stock: (json['stock'] as num).toInt(),
+      stockMode:
+          ((json['stockMode'] ?? json['stock_mode']) as String?) ?? 'tracked',
       active: (json['active'] as bool?) ?? true,
       isSample: ((json['isSample'] ?? json['is_sample']) as bool?) ?? false,
       modifierGroups: rawGroups is List<dynamic>
@@ -120,6 +123,7 @@ class AddonItem {
   final int price;
   final int cost;
   int stock;
+  final String stockMode;
   final bool active;
   final bool isSample;
   final List<ModifierGroup> modifierGroups;
@@ -136,6 +140,7 @@ class AddonItem {
     int? price,
     int? cost,
     int? stock,
+    String? stockMode,
     bool? active,
     bool? isSample,
     List<ModifierGroup>? modifierGroups,
@@ -148,6 +153,7 @@ class AddonItem {
     price: price ?? this.price,
     cost: cost ?? this.cost,
     stock: stock ?? this.stock,
+    stockMode: stockMode ?? this.stockMode,
     active: active ?? this.active,
     isSample: isSample ?? this.isSample,
     modifierGroups: modifierGroups ?? this.modifierGroups,
@@ -162,6 +168,7 @@ class AddonItem {
     'price': price,
     'cost': cost,
     'stock': stock,
+    'stockMode': stockMode,
     'active': active,
     if (isSample) 'isSample': true,
     if (modifierGroups.isNotEmpty)
@@ -169,6 +176,91 @@ class AddonItem {
     'imageUrl': imageUrl,
     'barcode': barcode,
   };
+}
+
+/// Recipe / Bill-of-Materials line linking an [AddonItem] (and optional
+/// modifier option ID) to a base [IngredientItem] quantity.
+class AddonRecipeItem {
+  const new({
+    required this.id,
+    required this.addonId,
+    required this.ingredientId,
+    required this.qty,
+    this.modifierOptionId = '',
+  });
+
+  factory fromJson(Map<String, dynamic> json) => AddonRecipeItem(
+    id: (json['id'] as String?) ?? '',
+    addonId: ((json['addonId'] ?? json['addon_id']) as String?) ?? '',
+    modifierOptionId:
+        ((json['modifierOptionId'] ?? json['modifier_option_id']) as String?) ??
+        '',
+    ingredientId:
+        ((json['ingredientId'] ?? json['ingredient_id']) as String?) ?? '',
+    qty: (json['qty'] as num).toDouble(),
+  );
+
+  final String id;
+  final String addonId;
+  final String modifierOptionId;
+  final String ingredientId;
+  final double qty;
+
+  AddonRecipeItem copyWith({
+    String? id,
+    String? addonId,
+    String? modifierOptionId,
+    String? ingredientId,
+    double? qty,
+  }) => AddonRecipeItem(
+    id: id ?? this.id,
+    addonId: addonId ?? this.addonId,
+    modifierOptionId: modifierOptionId ?? this.modifierOptionId,
+    ingredientId: ingredientId ?? this.ingredientId,
+    qty: qty ?? this.qty,
+  );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'addonId': addonId,
+    if (modifierOptionId.isNotEmpty) 'modifierOptionId': modifierOptionId,
+    'ingredientId': ingredientId,
+    'qty': qty,
+  };
+
+  Map<String, dynamic> toRpcJson() => <String, dynamic>{
+    'ingredient_id': ingredientId,
+    'qty': qty,
+    if (modifierOptionId.trim().isNotEmpty)
+      'modifier_option_id': modifierOptionId.trim(),
+  };
+}
+
+/// Computes the recipe cost in satang for [addon] from matching [recipes]
+/// (base rows with empty `modifierOptionId` plus rows matching [optionIds]).
+/// Returns `null` when no recipe rows match so callers can fall back to
+/// `addon.cost`.
+int? calcAddonRecipeCostSatang(
+  AddonItem addon,
+  List<AddonRecipeItem> recipes,
+  Map<String, IngredientItem> ingById, {
+  Set<String> optionIds = const <String>{},
+}) {
+  var matched = false;
+  var total = 0.0;
+  for (final r in recipes) {
+    if (r.addonId != addon.id) continue;
+    if (r.modifierOptionId.isNotEmpty &&
+        !optionIds.contains(r.modifierOptionId)) {
+      continue;
+    }
+    final ing = ingById[r.ingredientId];
+    if (ing == null) continue;
+    matched = true;
+    total += r.qty * ing.lastCost;
+  }
+  if (!matched) return null;
+  return total.round();
 }
 
 /// Supplier (`suppliers` in `mock-data.js`).

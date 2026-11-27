@@ -23,7 +23,9 @@ Map<String, dynamic> stripCosts(Map<String, dynamic> state) {
   }
   for (final t
       in (s['dailyTotals'] as Map<String, dynamic>? ?? const {}).values) {
-    (t as Map<String, dynamic>)['addonCost'] = null;
+    final m = t as Map<String, dynamic>;
+    m['addonCost'] = null;
+    m['recipeCost'] = null;
   }
   for (final a in rows(s['addonSalesBefore'])) {
     a['cost'] = null;

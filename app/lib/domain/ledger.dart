@@ -6,11 +6,21 @@ import 'package:app/domain/roles.dart';
 
 export 'package:app/domain/ledger_models.dart';
 
+final Expando<({String today, LedgerResult result})> _ledgerMemo =
+    Expando<({String today, LedgerResult result})>('computeLedgerMemo');
+
 /// Computes daily cost of goods sold, weighted/latest ingredient valuation,
-/// weekly count estimation/reconciliation, and gross/net profit
-/// (`computeLedger` in `prototype/index.html`).
+/// theoretical BOM recipe usage/variance, weekly count estimation, and
+/// gross/net profit without double-counting recipe vs. counted ingredient costs.
 LedgerResult computeLedger(PosState s, {String? today}) {
   final tk = today ?? businessDayKey(DateTime.now(), s.shop.dayCutoffMinutes);
+  if (s.isFrozen) {
+    final cached = _ledgerMemo[s];
+    if (cached != null && cached.today == tk) {
+      return cached.result;
+    }
+  }
+
   final sh = s.shop;
   final isBuffet = ShopModeProfile.fromShop(sh).useBuffetPackages;
   final w = sh.childHeadWeight;
@@ -27,6 +37,11 @@ LedgerResult computeLedger(PosState s, {String? today}) {
       return activeFixedSum / daysInMonth;
     }
     return activeFixedSum / openDays;
+  }
+
+  final recipesByAddon = <String, List<AddonRecipeItem>>{};
+  for (final r in s.addonRecipes) {
+    (recipesByAddon[r.addonId] ??= <AddonRecipeItem>[]).add(r);
   }
 
   final salesBy = <String, List<BillRecord>>{};
@@ -77,11 +92,13 @@ LedgerResult computeLedger(PosState s, {String? today}) {
     var buffetNet = 0.0;
     var addonNet = 0.0;
     var addonCost = 0.0;
+    var recipeCost = 0.0;
     var gross = 0.0;
     var net = 0.0;
     var a = 0;
     var c = 0;
     var f = 0;
+    final recipeUsedByIng = <String, double>{};
 
     for (final b in sales) {
       gross += b.total;
@@ -94,7 +111,25 @@ LedgerResult computeLedger(PosState s, {String? today}) {
         final v = l.qty * l.price * k2;
         if (l.type == 'addon') {
           addonNet += v;
-          addonCost += l.qty * (l.cost ?? 0);
+          if (l.costSource == 'recipe') {
+            recipeCost += l.qty * (l.cost ?? 0);
+          } else {
+            addonCost += l.qty * (l.cost ?? 0);
+          }
+          final itemId = l.id;
+          final recipes = itemId != null ? recipesByAddon[itemId] : null;
+          if (recipes != null && recipes.isNotEmpty) {
+            final optIds = l.modifiers.isEmpty
+                ? const <String>{}
+                : l.modifiers.map((m) => m.optionId).toSet();
+            for (final r in recipes) {
+              if (r.modifierOptionId.isEmpty ||
+                  optIds.contains(r.modifierOptionId)) {
+                recipeUsedByIng[r.ingredientId] =
+                    (recipeUsedByIng[r.ingredientId] ?? 0) + r.qty * l.qty;
+              }
+            }
+          }
         } else {
           buffetNet += v;
         }
@@ -112,6 +147,7 @@ LedgerResult computeLedger(PosState s, {String? today}) {
       buffetNet = tot.buffetNet;
       addonNet = tot.addonNet;
       addonCost = tot.addonCost ?? 0;
+      recipeCost = tot.recipeCost ?? 0;
     }
 
     final expenses = (expBy[k] ?? const <ExpenseRecord>[]).fold<double>(
@@ -209,6 +245,11 @@ LedgerResult computeLedger(PosState s, {String? today}) {
         ingCost += cost;
       }
       st[ing.id] = next;
+
+      final recipeUsed = recipeUsedByIng[ing.id] ?? 0.0;
+      final theoreticalClosing = avail - recipeUsed;
+      final variance = used != null ? used - recipeUsed : null;
+
       rows.add(
         IngredientDayRow(
           ing: ing,
@@ -224,12 +265,27 @@ LedgerResult computeLedger(PosState s, {String? today}) {
           est: est,
           weekly: weekly,
           rate: cur.rate,
+          recipeUsed: recipeUsed,
+          theoreticalClosing: theoreticalClosing,
+          variance: variance,
         ),
       );
     }
 
     final fixed = billCount > 0 ? fixedPerDay : 0.0;
-    final profit = closed ? net - ingCost - addonCost : null;
+    final hasEstimatedRecipeProfit =
+        s.ingredients.isNotEmpty && !closed && !isBuffet && recipeCost > 0;
+    final double? profit;
+    if (closed) {
+      // Zero double-counting: counted day uses actual ingCost only.
+      final fallbackRecipe = s.ingredients.isEmpty ? recipeCost : 0.0;
+      profit = net - ingCost - addonCost - fallbackRecipe;
+    } else if (hasEstimatedRecipeProfit) {
+      profit = net - recipeCost - addonCost;
+    } else {
+      profit = null;
+    }
+
     final day = LedgerDaySummary(
       date: k,
       closed: closed,
@@ -245,6 +301,8 @@ LedgerResult computeLedger(PosState s, {String? today}) {
       buffetNet: buffetNet,
       addonNet: addonNet,
       addonCost: addonCost,
+      recipeCost: recipeCost,
+      hasEstimatedRecipeProfit: hasEstimatedRecipeProfit,
       purchases: purch.fold<double>(
         0,
         (acc, p) => acc + p.lines.fold<double>(0, (s2, l) => s2 + l.total),
@@ -253,7 +311,7 @@ LedgerResult computeLedger(PosState s, {String? today}) {
       fixed: fixed,
       ingCost: closed ? ingCost : null,
       profit: profit,
-      netProfit: closed && profit != null ? profit - expenses - fixed : null,
+      netProfit: profit != null ? profit - expenses - fixed : null,
       costPerHead: closed && headsW != 0 ? ingCost / headsW : null,
       foodPct: closed && buffetNet != 0 ? ingCost / buffetNet * 100 : null,
       estItems: rows.where((r) => r.est).length,
@@ -263,5 +321,9 @@ LedgerResult computeLedger(PosState s, {String? today}) {
     byDate[k] = day;
   }
 
-  return LedgerResult(days: days, byDate: byDate, current: st);
+  final result = LedgerResult(days: days, byDate: byDate, current: st);
+  if (s.isFrozen) {
+    _ledgerMemo[s] = (today: tk, result: result);
+  }
+  return result;
 }

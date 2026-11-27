@@ -36,6 +36,8 @@ class PosState {
     List<QrMenuItem>? qrMenuItems,
     List<QrOrderRecord>? qrOrders,
     List<QrServiceRequestRecord>? qrServiceRequests,
+    List<AddonRecipeItem>? addonRecipes,
+    this.isFrozen = false,
   }) : seq = seq ?? <String, int>{},
        counts = counts ?? <String, Map<String, double>>{},
        sales = sales ?? <BillRecord>[],
@@ -48,7 +50,8 @@ class PosState {
        addonSalesBefore = addonSalesBefore ?? <AddonSaleDay>[],
        qrMenuItems = qrMenuItems ?? <QrMenuItem>[],
        qrOrders = qrOrders ?? <QrOrderRecord>[],
-       qrServiceRequests = qrServiceRequests ?? <QrServiceRequestRecord>[];
+       qrServiceRequests = qrServiceRequests ?? <QrServiceRequestRecord>[],
+       addonRecipes = addonRecipes ?? <AddonRecipeItem>[];
 
   factory fromJson(Map<String, dynamic> rawJson) {
     final json = migrateStateJson(rawJson);
@@ -126,6 +129,7 @@ class PosState {
         'qrServiceRequests',
         QrServiceRequestRecord.fromJson,
       ),
+      addonRecipes: parseList('addonRecipes', AddonRecipeItem.fromJson),
     );
   }
 
@@ -168,6 +172,13 @@ class PosState {
   /// Open guest service requests (`qr_service_requests`).
   final List<QrServiceRequestRecord> qrServiceRequests;
 
+  /// Bill-of-Materials recipe lines (`addon_recipes`) linking addons/modifiers
+  /// to base ingredient quantities.
+  final List<AddonRecipeItem> addonRecipes;
+
+  /// Whether this snapshot was created by [freeze] (safe for memoization).
+  final bool isFrozen;
+
   /// Deep-copies this [PosState] so in-place domain mutations never mutate an
   /// already-emitted BLoC/Cubit state instance.
   PosState copy() => PosState(
@@ -200,6 +211,7 @@ class PosState {
     qrMenuItems: qrMenuItems.map((m) => m.copyWith()).toList(),
     qrOrders: qrOrders.map((o) => o.copyWith()).toList(),
     qrServiceRequests: qrServiceRequests.map((r) => r.copyWith()).toList(),
+    addonRecipes: addonRecipes.map((r) => r.copyWith()).toList(),
   );
 
   /// Returns an unmodifiable snapshot of this [PosState] where all collections
@@ -238,6 +250,8 @@ class PosState {
     qrServiceRequests: List<QrServiceRequestRecord>.unmodifiable(
       qrServiceRequests,
     ),
+    addonRecipes: List<AddonRecipeItem>.unmodifiable(addonRecipes),
+    isFrozen: true,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -273,5 +287,7 @@ class PosState {
       'qrOrders': qrOrders.map((x) => x.toJson()).toList(),
     if (qrServiceRequests.isNotEmpty)
       'qrServiceRequests': qrServiceRequests.map((x) => x.toJson()).toList(),
+    if (addonRecipes.isNotEmpty)
+      'addonRecipes': addonRecipes.map((x) => x.toJson()).toList(),
   };
 }

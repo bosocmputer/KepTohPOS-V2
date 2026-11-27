@@ -35,6 +35,9 @@ class IngredientDayRow {
     required this.est,
     required this.weekly,
     required this.rate,
+    this.recipeUsed = 0,
+    this.theoreticalClosing = 0,
+    this.variance,
   });
 
   final IngredientItem ing;
@@ -50,6 +53,9 @@ class IngredientDayRow {
   final bool est;
   final bool weekly;
   final double? rate;
+  final double recipeUsed;
+  final double theoreticalClosing;
+  final double? variance;
 }
 
 /// Daily revenue, cost, and profit summary (`day` in `computeLedger`).
@@ -79,6 +85,8 @@ class LedgerDaySummary {
     required this.foodPct,
     required this.estItems,
     required this.rows,
+    this.recipeCost = 0,
+    this.hasEstimatedRecipeProfit = false,
   });
 
   final String date;
@@ -95,6 +103,8 @@ class LedgerDaySummary {
   final double buffetNet;
   final double addonNet;
   final double addonCost;
+  final double recipeCost;
+  final bool hasEstimatedRecipeProfit;
   final double purchases;
   final double expenses;
   final double fixed;

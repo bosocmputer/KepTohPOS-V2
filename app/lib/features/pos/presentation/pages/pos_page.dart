@@ -695,7 +695,7 @@ class _ProductCard extends StatelessWidget {
                         ),
                       ),
                     )
-                  else if (addon.stock <= 0)
+                  else if (addon.stockMode == 'tracked' && addon.stock <= 0)
                     const Positioned(
                       right: 6,
                       top: 6,

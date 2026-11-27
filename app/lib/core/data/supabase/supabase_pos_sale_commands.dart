@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:app/core/data/supabase/network_activity.dart';
 import 'package:app/core/data/supabase/supabase_pos_base.dart';
 import 'package:app/core/data/supabase/supabase_pos_offline.dart';
+import 'package:app/core/data/supabase/supabase_row_mappers.dart';
 import 'package:app/domain/domain.dart';
 import 'package:app/domain/pos_command_exception.dart';
 
@@ -222,48 +226,129 @@ mixin SupabasePosSaleCommands on SupabasePosBase, SupabasePosOffline
     );
     final prefix = receiptPrefix;
     final seq = prefix == null ? null : receiptSeq + 1;
-    final result = await runCommand(
-      'sell_counter_bill',
-      billId,
-      <String, dynamic>{
-        'p_bill_id': billId,
-        'p_items': activeItems.map((i) => i.toRpcJson()).toList(),
-        'p_method_id': methodId,
-        'p_received': received,
-        'p_discount': discount,
-        'p_expected_total': calc.total,
-        'p_at': _at(at),
-        'p_bank_account_id': bankAccountId,
-        'p_seq': seq,
-        'p_rounding': ?roundingOverride,
-      },
-      (s) {
-        if (prefix == null) throw const PosOfflineException();
-        final created = sellCounterInState(
-          s,
-          billId: billId,
-          items: activeItems,
-          methodId: methodId,
-          received: received,
-          discount: discount,
-          bankAccountId: bankAccountId,
-          roundingOverride: roundingOverride,
-          at: at,
-          staff: currentStaff,
+    final params = <String, dynamic>{
+      'p_bill_id': billId,
+      'p_items': activeItems.map((i) => i.toRpcJson()).toList(),
+      'p_method_id': methodId,
+      'p_received': received,
+      'p_discount': discount,
+      'p_expected_total': calc.total,
+      'p_at': _at(at),
+      'p_bank_account_id': bankAccountId,
+      'p_seq': seq,
+      'p_rounding': ?roundingOverride,
+    };
+
+    void applyLocal(PosState s) {
+      if (prefix == null) throw const PosOfflineException();
+      final created = sellCounterInState(
+        s,
+        billId: billId,
+        items: activeItems,
+        methodId: methodId,
+        received: received,
+        discount: discount,
+        bankAccountId: bankAccountId,
+        roundingOverride: roundingOverride,
+        at: at,
+        staff: currentStaff,
+      );
+      final i = s.sales.indexWhere((b) => b.id == billId);
+      s.sales[i] = created.copyWith(
+        no: '$prefix-${seq.toString().padLeft(6, '0')}',
+        rdMachineCode: rdMachineCode,
+        isTaxInvoice:
+            s.shop.vatRegistered &&
+            s.shop.vatMode != 'none' &&
+            rdMachineCode != null,
+      );
+    }
+
+    final queue = outbox;
+    if (queue != null && await queue.pendingCount() > 0) {
+      final result = await queueOfflineCommand(
+        'sell_counter_bill',
+        billId,
+        params,
+        applyLocal,
+      );
+      if (seq != null) receiptSeq = seq;
+      return result.sales.firstWhere((b) => b.id == billId);
+    }
+
+    return await NetworkActivity.instance.hold(() async {
+      final Map<String, dynamic> row;
+      try {
+        row = await staffRpc<Map<String, dynamic>>('sell_counter_bill', params);
+      } on PosOfflineException {
+        if (queue == null) rethrow;
+        final result = await queueOfflineCommand(
+          'sell_counter_bill',
+          billId,
+          params,
+          applyLocal,
         );
-        final i = s.sales.indexWhere((b) => b.id == billId);
-        s.sales[i] = created.copyWith(
-          no: '$prefix-${seq.toString().padLeft(6, '0')}',
-          rdMachineCode: rdMachineCode,
-          isTaxInvoice:
-              s.shop.vatRegistered &&
-              s.shop.vatMode != 'none' &&
-              rdMachineCode != null,
-        );
-      },
-    );
-    if (seq != null) receiptSeq = seq;
-    return result.sales.firstWhere((b) => b.id == billId);
+        if (seq != null) receiptSeq = seq;
+        return result.sales.firstWhere((b) => b.id == billId);
+      }
+
+      final next = posState.copy();
+      final addonById = <String, AddonItem>{
+        for (final a in next.addons) a.id: a,
+      };
+      final ingById = <String, IngredientItem>{
+        for (final i in next.ingredients) i.id: i,
+      };
+      final rawLines = ((row['lines'] as List<dynamic>?) ?? const <dynamic>[])
+          .cast<Row>();
+      final mappedLines = rawLines.map((l) {
+        final itemId = l['item_id'] as String?;
+        final costSource = (l['cost_source'] as String?) ?? 'addon';
+        int? localCost;
+        if (costsLoaded && itemId != null) {
+          final addon = addonById[itemId];
+          if (addon != null) {
+            if (costSource == 'recipe') {
+              final mods = (l['modifiers'] as List<dynamic>? ?? const [])
+                  .cast<Row>()
+                  .map(
+                    (m) => (m['option_id'] ?? m['optionId']) as String? ?? '',
+                  )
+                  .toSet();
+              localCost =
+                  calcAddonRecipeCostSatang(
+                    addon,
+                    next.addonRecipes,
+                    ingById,
+                    optionIds: mods,
+                  ) ??
+                  addon.cost;
+            } else {
+              localCost = addon.cost;
+            }
+          }
+        }
+        return lineFromRow(l, localCost);
+      }).toList();
+
+      final bill = billFromRow(row, mappedLines);
+      final deduct = <String, int>{};
+      for (final item in activeItems) {
+        deduct[item.addonId] = (deduct[item.addonId] ?? 0) + item.qty;
+      }
+      takeStock(next, deduct);
+      final existingIdx = next.sales.indexWhere((b) => b.id == bill.id);
+      if (existingIdx >= 0) {
+        next.sales[existingIdx] = bill;
+      } else {
+        next.sales.add(bill);
+      }
+      posState = next.freeze();
+      if (!controller.isClosed) controller.add(posState);
+      if (seq != null) receiptSeq = seq;
+      unawaited(reload().catchError((Object _) => posState));
+      return bill;
+    });
   }
 
   @override

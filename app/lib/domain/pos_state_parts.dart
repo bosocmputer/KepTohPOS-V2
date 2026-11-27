@@ -121,8 +121,8 @@ class OpenTableState {
 }
 
 /// One business day's sales totals from `get_daily_sales_totals`, standing in
-/// for raw bills older than `PosState.rawFrom`. [addonCost] is `null` when the
-/// caller cannot see costs.
+/// for raw bills older than `PosState.rawFrom`. [addonCost] and [recipeCost]
+/// are `null` when the caller cannot see costs.
 class DailySalesTotal {
   const new({
     required this.bills,
@@ -134,6 +134,7 @@ class DailySalesTotal {
     required this.buffetNet,
     required this.addonNet,
     this.addonCost,
+    this.recipeCost,
   });
 
   factory fromJson(Map<String, dynamic> j) => DailySalesTotal(
@@ -146,6 +147,7 @@ class DailySalesTotal {
     buffetNet: (j['buffetNet'] as num).toDouble(),
     addonNet: (j['addonNet'] as num).toDouble(),
     addonCost: (j['addonCost'] as num?)?.toDouble(),
+    recipeCost: ((j['recipeCost'] ?? j['recipe_cost']) as num?)?.toDouble(),
   );
 
   final int bills;
@@ -157,6 +159,7 @@ class DailySalesTotal {
   final double buffetNet;
   final double addonNet;
   final double? addonCost;
+  final double? recipeCost;
 
   DailySalesTotal withoutCost() => DailySalesTotal(
     bills: bills,
@@ -179,6 +182,7 @@ class DailySalesTotal {
     'buffetNet': buffetNet,
     'addonNet': addonNet,
     'addonCost': addonCost,
+    'recipeCost': recipeCost,
   };
 }
 

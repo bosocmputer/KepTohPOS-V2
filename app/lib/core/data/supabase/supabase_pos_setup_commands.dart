@@ -141,6 +141,7 @@ mixin SupabasePosSetupCommands on SupabasePosBase implements PosRepository {
         'price': i.price,
         'cost': i.cost,
         'stock': i.stock,
+        'stock_mode': i.stockMode,
         'active': i.active,
         'is_sample': i.isSample,
         'modifier_groups': i.modifierGroups.map((g) => g.toJson()).toList(),

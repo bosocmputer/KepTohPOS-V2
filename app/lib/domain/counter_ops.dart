@@ -60,6 +60,50 @@ BillRecord sellCounterInState(
     throw const PosCommandException('ยอดรับเงินน้อยกว่ายอดที่ต้องชำระ');
   }
 
+  final addonById = <String, AddonItem>{for (final a in s.addons) a.id: a};
+  final ingById = <String, IngredientItem>{
+    for (final i in s.ingredients) i.id: i,
+  };
+  final recipesByAddon = <String, List<AddonRecipeItem>>{};
+  for (final r in s.addonRecipes) {
+    (recipesByAddon[r.addonId] ??= <AddonRecipeItem>[]).add(r);
+  }
+  final resolvedLines = <OrderLineItem>[
+    for (var i = 0; i < activeItems.length; i++)
+      (() {
+        final item = activeItems[i];
+        final baseLine = calc.lines[i];
+        final addon = addonById[item.addonId];
+        if (addon == null) return baseLine;
+        var lineCost = addon.cost != 0 ? addon.cost : item.cost;
+        var costSource = 'addon';
+        if (addon.stockMode == 'recipe') {
+          final optionIds = item.modifiers.map((m) => m.optionId).toSet();
+          final recipeCost = calcAddonRecipeCostSatang(
+            addon,
+            recipesByAddon[addon.id] ?? const <AddonRecipeItem>[],
+            ingById,
+            optionIds: optionIds,
+          );
+          if (recipeCost != null) {
+            lineCost = recipeCost;
+            costSource = 'recipe';
+          }
+        }
+        return OrderLineItem(
+          type: baseLine.type,
+          id: baseLine.id,
+          name: baseLine.name,
+          qty: baseLine.qty,
+          price: baseLine.price,
+          cost: lineCost,
+          costSource: costSource,
+          modifiers: baseLine.modifiers,
+          note: baseLine.note,
+        );
+      })(),
+  ];
+
   final current = at ?? DateTime.now();
   final atIso = current.toUtc().toIso8601String();
   final date = businessDayKey(current.toLocal(), s.shop.dayCutoffMinutes);
@@ -104,7 +148,7 @@ BillRecord sellCounterInState(
     staffName: staffObj?.name ?? '-',
     shiftId: activeShift.id,
     packageId: '',
-    lines: calc.lines,
+    lines: resolvedLines,
     subtotal: calc.subtotal,
     discount: calc.discount,
     service: calc.service,
@@ -455,6 +499,7 @@ Map<String, int> seedBusinessTemplateInState(
             price: 4500,
             cost: effectiveCost(1500),
             stock: 50,
+            stockMode: 'recipe',
             isSample: asSample,
             modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
             imageUrl: '/images/templates/thai-tea.webp',
@@ -468,6 +513,7 @@ Map<String, int> seedBusinessTemplateInState(
             price: 4500,
             cost: effectiveCost(1500),
             stock: 50,
+            stockMode: 'recipe',
             isSample: asSample,
             modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
             imageUrl: '/images/templates/green-tea.webp',
@@ -481,6 +527,7 @@ Map<String, int> seedBusinessTemplateInState(
             price: 5000,
             cost: effectiveCost(1600),
             stock: 50,
+            stockMode: 'recipe',
             isSample: asSample,
             modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
             imageUrl: '/images/templates/americano.webp',
@@ -494,6 +541,7 @@ Map<String, int> seedBusinessTemplateInState(
             price: 4500,
             cost: effectiveCost(1600),
             stock: 50,
+            stockMode: 'recipe',
             isSample: asSample,
             modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
             imageUrl: '/images/templates/cocoa.webp',
@@ -507,6 +555,7 @@ Map<String, int> seedBusinessTemplateInState(
             price: 4000,
             cost: effectiveCost(1400),
             stock: 50,
+            stockMode: 'recipe',
             isSample: asSample,
             modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
             imageUrl: '/images/templates/fresh-milk.webp',
@@ -520,6 +569,7 @@ Map<String, int> seedBusinessTemplateInState(
             price: 4000,
             cost: effectiveCost(1300),
             stock: 50,
+            stockMode: 'recipe',
             isSample: asSample,
             modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
             imageUrl: '/images/templates/pink-milk.webp',
@@ -533,6 +583,7 @@ Map<String, int> seedBusinessTemplateInState(
             price: 4500,
             cost: effectiveCost(1400),
             stock: 50,
+            stockMode: 'recipe',
             isSample: asSample,
             modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
             imageUrl: '/images/templates/lemon-tea.webp',
@@ -546,6 +597,7 @@ Map<String, int> seedBusinessTemplateInState(
             price: 4000,
             cost: effectiveCost(1200),
             stock: 50,
+            stockMode: 'recipe',
             isSample: asSample,
             modifierGroups: const <ModifierGroup>[sweetnessGroup, toppingGroup],
             imageUrl: '/images/templates/red-soda.webp',
@@ -562,6 +614,7 @@ Map<String, int> seedBusinessTemplateInState(
             price: 6000,
             cost: effectiveCost(2500),
             stock: 30,
+            stockMode: 'none',
             isSample: asSample,
             modifierGroups: const <ModifierGroup>[spiceGroup, eggGroup],
             imageUrl: '/images/templates/kaprao-pork.webp',
@@ -575,6 +628,7 @@ Map<String, int> seedBusinessTemplateInState(
             price: 6000,
             cost: effectiveCost(2400),
             stock: 30,
+            stockMode: 'none',
             isSample: asSample,
             modifierGroups: const <ModifierGroup>[eggGroup],
             imageUrl: '/images/templates/fried-rice-pork.webp',
@@ -588,6 +642,7 @@ Map<String, int> seedBusinessTemplateInState(
             price: 5000,
             cost: effectiveCost(1800),
             stock: 30,
+            stockMode: 'none',
             isSample: asSample,
             imageUrl: '/images/templates/omelette-rice.webp',
           ),

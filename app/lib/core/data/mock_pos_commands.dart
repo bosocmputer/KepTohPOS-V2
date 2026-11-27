@@ -357,6 +357,49 @@ mixin MockPosCommands implements PosRepository {
   }
 
   @override
+  Future<int> saveAddonRecipe({
+    required String addonId,
+    required List<AddonRecipeItem> items,
+  }) async {
+    if (currentStaff?.role == 'cashier') {
+      throw const PosCommandException('ไม่มีสิทธิ์ทำรายการนี้');
+    }
+    late int count;
+    update((s) {
+      if (!s.addons.any((a) => a.id == addonId)) {
+        throw const PosCommandException('ไม่พบสินค้าที่ระบุ');
+      }
+      final ingIds = s.ingredients.map((i) => i.id).toSet();
+      final seen = <String>{};
+      final nextItems = <AddonRecipeItem>[];
+      for (var i = 0; i < items.length; i++) {
+        final item = items[i];
+        if (item.qty <= 0 || !ingIds.contains(item.ingredientId)) {
+          throw const PosCommandException('ข้อมูลสูตรวัตถุดิบไม่ถูกต้อง');
+        }
+        final modOpt = item.modifierOptionId.trim();
+        final pair = '$modOpt:${item.ingredientId}';
+        if (!seen.add(pair)) {
+          throw const PosCommandException('พบวัตถุดิบซ้ำในสูตรเดียวกัน');
+        }
+        final generatedId =
+            'rcp-$addonId-${i + 1}-${DateTime.now().microsecondsSinceEpoch}';
+        nextItems.add(
+          item.copyWith(
+            id: item.id.isNotEmpty ? item.id : generatedId,
+            addonId: addonId,
+            modifierOptionId: modOpt,
+          ),
+        );
+      }
+      s.addonRecipes.removeWhere((r) => r.addonId == addonId);
+      s.addonRecipes.addAll(nextItems);
+      count = nextItems.length;
+    });
+    return count;
+  }
+
+  @override
   Future<void> saveThemePreference({String? mode, String? palette}) async {
     update((s) {
       if (mode != null && s.shop.themeMode != mode) {

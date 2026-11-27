@@ -85,8 +85,8 @@ class SupabaseStateLoader {
       _all('packages', '*', 'name'),
       _all(
         'addons',
-        'id, name, category, price, stock, active, is_sample, modifier_groups, '
-            'image_url, barcode',
+        'id, name, category, price, stock, stock_mode, active, is_sample, '
+            'modifier_groups, image_url, barcode',
         'name',
       ),
       _all('suppliers', '*', 'name'),
@@ -104,7 +104,7 @@ class SupabaseStateLoader {
       _all(
         'bill_lines',
         'id, shop_id, bill_id, line_no, type, item_id, name, qty, price, '
-            'modifiers, note, bills!inner(business_date)',
+            'cost_source, modifiers, note, bills!inner(business_date)',
         'id',
         since: ('bills.business_date', rawFrom),
       ),
@@ -114,6 +114,11 @@ class SupabaseStateLoader {
       _all('table_rounds', '*', 'at'),
       _all('table_adjustments', '*', 'at'),
       _all('settled_table_events', '*', 'event_id'),
+      _all(
+        'addon_recipes',
+        'id, addon_id, modifier_option_id, ingredient_id, qty',
+        'id',
+      ),
     ]);
 
     final manager = token != null && readsCosts;
@@ -237,6 +242,7 @@ class SupabaseStateLoader {
       qrMenuItems: qrData.menuItems,
       qrOrders: qrData.orders,
       qrServiceRequests: qrData.serviceRequests,
+      addonRecipes: results[17].map(addonRecipeFromRow).toList(),
     );
 
     return SupabaseSnapshot(
@@ -277,6 +283,7 @@ class SupabaseStateLoader {
           buffetNet: (r['buffet_net'] as num).toDouble(),
           addonNet: (r['addon_net'] as num).toDouble(),
           addonCost: (r['addon_cost'] as num?)?.toDouble(),
+          recipeCost: (r['recipe_cost'] as num?)?.toDouble(),
         );
       }
     }

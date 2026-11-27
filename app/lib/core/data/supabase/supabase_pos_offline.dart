@@ -35,6 +35,19 @@ mixin SupabasePosOffline on SupabasePosBase {
     });
   }
 
+  Future<PosState> queueOfflineCommand(
+    String fn,
+    String id,
+    Map<String, dynamic> params,
+    void Function(PosState s) local,
+  ) {
+    final queue = outbox;
+    if (queue == null) {
+      throw const PosOfflineException();
+    }
+    return _queue(queue, fn, id, params, local);
+  }
+
   Future<PosState> _queue(
     OutboxQueue queue,
     String fn,

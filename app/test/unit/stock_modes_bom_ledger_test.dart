@@ -1,0 +1,451 @@
+import 'package:app/core/data/local/shop_snapshot_store.dart';
+import 'package:app/core/data/mock_pos_repository.dart';
+import 'package:app/domain/domain.dart';
+import 'package:app/domain/pos_command_exception.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+PosState _buildDrinkShopState({
+  String startDate = '2026-11-27',
+  List<AddonRecipeItem>? recipes,
+}) => PosState(
+  startDate: startDate,
+  shop: const ShopConfig(
+    name: 'ร้านน้ำ BOM',
+    businessType: BusinessType.drinkStall,
+    vatRate: 0,
+    fixedCostDivisor: 'calendar',
+  ),
+  packages: const <PackageItem>[],
+  addons: <AddonItem>[
+    AddonItem(
+      id: 'ad-tea',
+      name: 'ชาไทย',
+      category: 'ชา',
+      price: 4500,
+      cost: 1500,
+      stock: 50,
+      stockMode: 'recipe',
+    ),
+    AddonItem(
+      id: 'ad-water',
+      name: 'น้ำดื่มขวด',
+      category: 'สินค้าพร้อมขาย',
+      price: 1500,
+      cost: 600,
+      stock: 20,
+    ),
+    AddonItem(
+      id: 'ad-none',
+      name: 'เมนูทำสด',
+      category: 'ชา',
+      price: 4000,
+      cost: 1200,
+      stock: 15,
+      stockMode: 'none',
+    ),
+    AddonItem(
+      id: 'ad-empty-recipe',
+      name: 'เมนูสูตรว่าง',
+      category: 'ชา',
+      price: 3500,
+      cost: 1111,
+      stock: 10,
+      stockMode: 'recipe',
+    ),
+  ],
+  suppliers: const <SupplierItem>[],
+  ingredients: const <IngredientItem>[
+    IngredientItem(
+      id: 'ing-tea',
+      name: 'ผงชาไทย',
+      unit: 'กก.',
+      lastCost: 22000,
+      par: 1,
+      supplierId: '',
+      category: 'วัตถุดิบร้านน้ำ',
+      use: 0,
+    ),
+    IngredientItem(
+      id: 'ing-milk',
+      name: 'นมสด',
+      unit: 'ลิตร',
+      lastCost: 5500,
+      par: 5,
+      supplierId: '',
+      category: 'วัตถุดิบร้านน้ำ',
+      use: 0,
+    ),
+    IngredientItem(
+      id: 'ing-coffee',
+      name: 'เมล็ดกาแฟคั่ว',
+      unit: 'กก.',
+      lastCost: 45000,
+      par: 1,
+      supplierId: '',
+      category: 'วัตถุดิบร้านน้ำ',
+      use: 0,
+    ),
+  ],
+  initialStock: <String, StockLot>{
+    'ing-tea': const StockLot(qty: 2, cost: 22000),
+    'ing-milk': const StockLot(qty: 10, cost: 5500),
+    'ing-coffee': const StockLot(qty: 2, cost: 45000),
+  },
+  addonRecipes:
+      recipes ??
+      <AddonRecipeItem>[
+        const AddonRecipeItem(
+          id: 'r1',
+          addonId: 'ad-tea',
+          ingredientId: 'ing-tea',
+          qty: 0.025,
+        ),
+        const AddonRecipeItem(
+          id: 'r2',
+          addonId: 'ad-tea',
+          ingredientId: 'ing-milk',
+          qty: 0.06,
+        ),
+        const AddonRecipeItem(
+          id: 'r3',
+          addonId: 'ad-tea',
+          modifierOptionId: 'extra_shot',
+          ingredientId: 'ing-coffee',
+          qty: 0.018,
+        ),
+      ],
+  tables: const <DiningTable>[],
+  staff: const <StaffMember>[
+    StaffMember(id: 'st1', name: 'เจ้าของ', role: 'owner', pin: '1111'),
+    StaffMember(id: 'st2', name: 'แคชเชียร์', role: 'cashier', pin: '2222'),
+  ],
+  payments: const <PaymentMethod>[
+    PaymentMethod(id: 'pm-cash', name: 'เงินสด', type: 'cash'),
+  ],
+  expenseTypes: const <ExpenseType>[],
+  fixedCosts: const <FixedCostItem>[],
+);
+
+void main() {
+  group('Stock Modes, BOM Recipes & Anti-Double-Counting Ledger', () {
+    test('sellCounterInState & voidBill handle stockMode, recipe cost, '
+        'and fallback', () {
+      final s = _buildDrinkShopState();
+      final at = DateTime(2026, 11, 27, 10);
+      openShift(s, staffId: 'st1', floatAmount: 100000, now: at);
+
+      // 1. recipe + extra_shot: 550 + 330 + 810 = 1690 satang, stock stays 50
+      //    tracked: cost 600, stock 20 -> 19
+      //    none: cost 1200, stock stays 15
+      //    recipe with no rows: fallback 1111, costSource = 'addon', stock 10
+      final bill = sellCounterInState(
+        s,
+        billId: 'b1',
+        items: const <CounterCartItem>[
+          CounterCartItem(
+            addonId: 'ad-tea',
+            addonName: 'ชาไทย',
+            basePrice: 4500,
+            qty: 2,
+            modifiers: <SelectedModifier>[
+              SelectedModifier(
+                groupId: 'toppings',
+                groupName: 'ท็อปปิ้ง',
+                optionId: 'extra_shot',
+                optionName: 'เพิ่มช็อต',
+                priceDelta: 1000,
+              ),
+            ],
+          ),
+          CounterCartItem(
+            addonId: 'ad-water',
+            addonName: 'น้ำดื่มขวด',
+            basePrice: 1500,
+            qty: 1,
+          ),
+          CounterCartItem(
+            addonId: 'ad-none',
+            addonName: 'เมนูทำสด',
+            basePrice: 4000,
+            qty: 1,
+          ),
+          CounterCartItem(
+            addonId: 'ad-empty-recipe',
+            addonName: 'เมนูสูตรว่าง',
+            basePrice: 3500,
+            qty: 1,
+          ),
+        ],
+        methodId: 'pm-cash',
+        received: 20000,
+        at: at,
+      );
+
+      expect(bill.lines[0].cost, 1690);
+      expect(bill.lines[0].costSource, 'recipe');
+      expect(bill.lines[1].cost, 600);
+      expect(bill.lines[1].costSource, 'addon');
+      expect(bill.lines[2].cost, 1200);
+      expect(bill.lines[2].costSource, 'addon');
+      expect(bill.lines[3].cost, 1111);
+      expect(bill.lines[3].costSource, 'addon');
+
+      expect(s.addons.firstWhere((a) => a.id == 'ad-tea').stock, 50);
+      expect(s.addons.firstWhere((a) => a.id == 'ad-water').stock, 19);
+      expect(s.addons.firstWhere((a) => a.id == 'ad-none').stock, 15);
+      expect(s.addons.firstWhere((a) => a.id == 'ad-empty-recipe').stock, 10);
+
+      // Voiding restores ONLY tracked stock (19 -> 20)
+      final ok = voidBill(
+        s,
+        billId: 'b1',
+        me: s.staff.first,
+        reason: 'คืนบิล',
+        now: at,
+      );
+      expect(ok, isTrue);
+      expect(s.addons.firstWhere((a) => a.id == 'ad-tea').stock, 50);
+      expect(s.addons.firstWhere((a) => a.id == 'ad-water').stock, 20);
+      expect(s.addons.firstWhere((a) => a.id == 'ad-none').stock, 15);
+      expect(s.addons.firstWhere((a) => a.id == 'ad-empty-recipe').stock, 10);
+    });
+
+    test('computeLedger prevents double-counting between uncounted and '
+        'counted days and ignores voided bills', () {
+      const today = '2026-11-27';
+      final s = _buildDrinkShopState();
+      final at = DateTime(2026, 11, 27, 10);
+      openShift(s, staffId: 'st1', floatAmount: 100000, now: at);
+
+      // Active bill: 2x ชาไทย (+extra_shot) + 1x น้ำดื่ม + 1x เมนูทำสด
+      // net = 2*5500 + 1500 + 4000 = 16500
+      // recipeCost = 2 * 1690 = 3380
+      // addonCost = 600 + 1200 = 1800
+      sellCounterInState(
+        s,
+        billId: 'b-active',
+        items: const <CounterCartItem>[
+          CounterCartItem(
+            addonId: 'ad-tea',
+            addonName: 'ชาไทย',
+            basePrice: 4500,
+            qty: 2,
+            modifiers: <SelectedModifier>[
+              SelectedModifier(
+                groupId: 'toppings',
+                groupName: 'ท็อปปิ้ง',
+                optionId: 'extra_shot',
+                optionName: 'เพิ่มช็อต',
+                priceDelta: 1000,
+              ),
+            ],
+          ),
+          CounterCartItem(
+            addonId: 'ad-water',
+            addonName: 'น้ำดื่มขวด',
+            basePrice: 1500,
+            qty: 1,
+          ),
+          CounterCartItem(
+            addonId: 'ad-none',
+            addonName: 'เมนูทำสด',
+            basePrice: 4000,
+            qty: 1,
+          ),
+        ],
+        methodId: 'pm-cash',
+        received: 16500,
+        at: at,
+      );
+
+      // Voided bill: must be excluded from recipeCost & recipeUsed
+      sellCounterInState(
+        s,
+        billId: 'b-voided',
+        items: const <CounterCartItem>[
+          CounterCartItem(
+            addonId: 'ad-tea',
+            addonName: 'ชาไทย',
+            basePrice: 4500,
+            qty: 3,
+          ),
+        ],
+        methodId: 'pm-cash',
+        received: 13500,
+        at: at,
+      );
+      voidBill(
+        s,
+        billId: 'b-voided',
+        me: s.staff.first,
+        reason: 'ยกเลิก',
+        now: at,
+      );
+
+      // (A) Uncounted day (cnt == null): live estimated profit
+      final uncounted = computeLedger(s, today: today).byDate[today]!;
+      expect(uncounted.closed, isFalse);
+      expect(uncounted.hasEstimatedRecipeProfit, isTrue);
+      expect(uncounted.ingCost, isNull);
+      expect(uncounted.recipeCost, closeTo(3380, 1e-6));
+      expect(uncounted.addonCost, closeTo(1800, 1e-6));
+      expect(uncounted.net, closeTo(16500, 1e-6));
+      expect(uncounted.profit, closeTo(16500 - 3380 - 1800, 1e-6));
+
+      final teaRowUncounted = uncounted.rows.firstWhere(
+        (r) => r.ing.id == 'ing-tea',
+      );
+      final coffeeRowUncounted = uncounted.rows.firstWhere(
+        (r) => r.ing.id == 'ing-coffee',
+      );
+      expect(teaRowUncounted.recipeUsed, closeTo(0.05, 1e-6));
+      expect(teaRowUncounted.theoreticalClosing, closeTo(1.95, 1e-6));
+      expect(teaRowUncounted.variance, isNull);
+      expect(coffeeRowUncounted.recipeUsed, closeTo(0.036, 1e-6));
+
+      // (B) Counted day (cnt != null): actual ingCost + addonCost ONLY
+      s.counts[today] = <String, double>{
+        'ing-tea': 1.94, // used = 0.06, variance = +0.01
+        'ing-milk': 9.88, // used = 0.12, variance = 0
+        'ing-coffee': 1.964, // used = 0.036, variance = 0
+      };
+      // actual ingCost = 0.06*22000 + 0.12*5500 + 0.036*45000 = 3600
+      final counted = computeLedger(s, today: today).byDate[today]!;
+      expect(counted.closed, isTrue);
+      expect(counted.hasEstimatedRecipeProfit, isFalse);
+      expect(counted.ingCost, closeTo(3600, 1e-6));
+      expect(counted.recipeCost, closeTo(3380, 1e-6));
+      expect(counted.addonCost, closeTo(1800, 1e-6));
+      // Zero double-counting: net - ingCost - addonCost (no recipeCost!)
+      expect(counted.profit, closeTo(16500 - 3600 - 1800, 1e-6));
+
+      final teaRowCounted = counted.rows.firstWhere(
+        (r) => r.ing.id == 'ing-tea',
+      );
+      expect(teaRowCounted.used, closeTo(0.06, 1e-6));
+      expect(teaRowCounted.recipeUsed, closeTo(0.05, 1e-6));
+      expect(teaRowCounted.variance, closeTo(0.01, 1e-6));
+    });
+
+    test('MockPosRepository.saveAddonRecipe enforces role, validation, '
+        'and delete guard', () async {
+      final ownerRepo = MockPosRepository.fromState(
+        _buildDrinkShopState(),
+        sessionStaffId: 'st1',
+      );
+      final cashierRepo = MockPosRepository.fromState(
+        _buildDrinkShopState(),
+        sessionStaffId: 'st2',
+      );
+
+      await expectLater(
+        cashierRepo.saveAddonRecipe(
+          addonId: 'ad-none',
+          items: const <AddonRecipeItem>[
+            AddonRecipeItem(
+              id: '',
+              addonId: 'ad-none',
+              ingredientId: 'ing-tea',
+              qty: 0.02,
+            ),
+          ],
+        ),
+        throwsA(isA<PosCommandException>()),
+      );
+
+      final savedCount = await ownerRepo.saveAddonRecipe(
+        addonId: 'ad-none',
+        items: const <AddonRecipeItem>[
+          AddonRecipeItem(
+            id: '',
+            addonId: 'ad-none',
+            ingredientId: 'ing-tea',
+            qty: 0.02,
+          ),
+          AddonRecipeItem(
+            id: '',
+            addonId: 'ad-none',
+            modifierOptionId: 'extra_shot',
+            ingredientId: 'ing-coffee',
+            qty: 0.018,
+          ),
+        ],
+      );
+      expect(savedCount, 2);
+      expect(
+        ownerRepo.state.addonRecipes
+            .where((r) => r.addonId == 'ad-none')
+            .length,
+        2,
+      );
+
+      // Cannot delete ingredient still used in addonRecipes
+      final deleteRes = await ownerRepo.deleteSetupItem(
+        section: 'ingredients',
+        id: 'ing-tea',
+      );
+      expect(deleteRes.ok, isFalse);
+      expect(deleteRes.isGuardBlock, isTrue);
+
+      // Clearing recipe allows delete
+      expect(
+        await ownerRepo.saveAddonRecipe(
+          addonId: 'ad-none',
+          items: const <AddonRecipeItem>[],
+        ),
+        0,
+      );
+      expect(
+        await ownerRepo.saveAddonRecipe(
+          addonId: 'ad-tea',
+          items: const <AddonRecipeItem>[],
+        ),
+        0,
+      );
+      final deleteOk = await ownerRepo.deleteSetupItem(
+        section: 'ingredients',
+        id: 'ing-tea',
+      );
+      expect(deleteOk.ok, isTrue);
+    });
+
+    test('computeLedger memoizes frozen snapshots and rolled-up '
+        'DailySalesTotal preserves recipeCost & stripCosts', () {
+      final s = _buildDrinkShopState(startDate: '2026-11-26')
+        ..rawFrom = '2026-11-27'
+        ..dailyTotals['2026-11-26'] = const DailySalesTotal(
+          bills: 2,
+          a: 0,
+          c: 0,
+          f: 0,
+          gross: 12000,
+          net: 12000,
+          buffetNet: 0,
+          addonNet: 12000,
+          addonCost: 1000,
+          recipeCost: 3000,
+        );
+
+      final frozen = s.freeze();
+      final r1 = computeLedger(frozen, today: '2026-11-27');
+      final r2 = computeLedger(frozen, today: '2026-11-27');
+      expect(identical(r1, r2), isTrue);
+
+      final rDiffDay = computeLedger(frozen, today: '2026-11-28');
+      expect(identical(r1, rDiffDay), isFalse);
+
+      final rolledDay = r1.byDate['2026-11-26']!;
+      expect(rolledDay.addonCost, 1000);
+      expect(rolledDay.recipeCost, 3000);
+      expect(rolledDay.hasEstimatedRecipeProfit, isTrue);
+      expect(rolledDay.profit, 12000 - 3000 - 1000);
+
+      final stripped = stripCosts(frozen.toJson());
+      final strippedTot =
+          (stripped['dailyTotals'] as Map<String, dynamic>)['2026-11-26']
+              as Map<String, dynamic>;
+      expect(strippedTot['addonCost'], isNull);
+      expect(strippedTot['recipeCost'], isNull);
+    });
+  });
+}

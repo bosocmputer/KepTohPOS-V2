@@ -16,14 +16,17 @@ String _genUid(String prefix, DateTime now) {
   return '$prefix$tail${_idCounter.toRadixString(36).padLeft(4, '0')}';
 }
 
-/// Deducts (or restores when negative) addon stock (`takeStock` in JS).
+/// Deducts (or restores when negative) addon stock (`takeStock` in JS)
+/// only for items whose `stockMode == 'tracked'`.
 void takeStock(PosState st, Map<String, int> ad) {
   for (final entry in ad.entries) {
     final qty = entry.value;
     if (qty == 0) continue;
     for (final x in st.addons) {
       if (x.id == entry.key) {
-        x.stock = math.max(0, x.stock - qty);
+        if (x.stockMode == 'tracked') {
+          x.stock = math.max(0, x.stock - qty);
+        }
         break;
       }
     }

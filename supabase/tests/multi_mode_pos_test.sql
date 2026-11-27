@@ -64,8 +64,8 @@ select is(
 );
 select is(
   (select count(*)::int from addons where shop_id = tests.val('shop_drink')::uuid and not is_sample),
-  8,
-  'drink_stall สร้างเครื่องดื่มพร้อมขาย 8 รายการ (is_sample = false)'
+  10,
+  'drink_stall สร้างเครื่องดื่มและสินค้าพร้อมขาย 10 รายการ (is_sample = false)'
 );
 select is(
   (select jsonb_array_length(modifier_groups) from addons where shop_id = tests.val('shop_drink')::uuid and name = 'ชาไทย'),
@@ -156,6 +156,7 @@ select tests.set_val('cashier_b', tests.device_b($$select verify_staff_pin('1000
 
 select tests.set_val('thai_tea', (select id::text from addons where shop_id = tests.val('shop_drink')::uuid and name = 'ชาไทย'));
 select tests.set_val('green_tea', (select id::text from addons where shop_id = tests.val('shop_drink')::uuid and name = 'ชาเขียว'));
+update addons set stock_mode = 'tracked' where id = tests.val('thai_tea')::uuid;
 select tests.set_val('cash_a', (select id::text from payment_methods where shop_id = tests.val('shop_drink')::uuid and type = 'cash' limit 1));
 
 -- ตรวจ column-level select grant ของ addons.modifier_groups บนเครื่อง POS (cost ยังอ่านไม่ได้)
@@ -530,7 +531,7 @@ select is(
 
 -- ลบข้อมูลตัวอย่างของ shop_drink หลังมีบิลขายแล้ว: bills และ bill_lines ต้องอยู่ครบไม่แตะต้อง
 select tests.set_val('clear_a', tests.owner_a(format($$select clear_sample_data(%L)::text$$, tests.val('shop_drink'))));
-select is((tests.val('clear_a')::jsonb ->> 'addons')::int, 8, 'clear_sample_data ลบเครื่องดื่มตัวอย่าง 8 รายการ');
+select is((tests.val('clear_a')::jsonb ->> 'addons')::int, 10, 'clear_sample_data ลบเครื่องดื่มและสินค้าตัวอย่าง 10 รายการ');
 select is(
   (select count(*)::int from bills where shop_id = tests.val('shop_drink')::uuid),
   2,

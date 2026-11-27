@@ -21,7 +21,7 @@ Future<List<BillRecord>> loadDayBills(
       .from('bill_lines')
       .select(
         'id, shop_id, bill_id, line_no, type, item_id, name, qty, price, '
-        'modifiers, note, bills!inner(business_date)',
+        'cost_source, modifiers, note, bills!inner(business_date)',
       )
       .eq('shop_id', shopId)
       .eq('bills.business_date', date)

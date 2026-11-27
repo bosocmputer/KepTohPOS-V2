@@ -73,11 +73,11 @@ select is(
   12,
   'buffet_qr qr_menu_items มี image_url ครบ 12 รายการ'
 );
--- 3: drink_stall addons seeded with template image_url
+-- 3: drink_stall addons seeded with template image_url (8 drinks + น้ำดื่มขวด)
 select is(
   (select count(*)::int from addons where shop_id = tests.val('shop_drink')::uuid and image_url like '/images/templates/%.webp'),
-  8,
-  'drink_stall addons มี image_url ครบ 8 รายการ'
+  9,
+  'drink_stall addons มี image_url 9 รายการ'
 );
 -- 4: general_pos addons seeded with template image_url
 select is(

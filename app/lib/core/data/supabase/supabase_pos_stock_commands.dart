@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/core/data/supabase/supabase_pos_base.dart';
 import 'package:app/domain/domain.dart';
 
@@ -145,6 +147,27 @@ mixin SupabasePosStockCommands on SupabasePosBase implements PosRepository {
       'p_qty': qty,
       'p_note': note.trim(),
       'p_at': (now ?? DateTime.now()).toUtc().toIso8601String(),
+    });
+    final newStock = raw.toInt();
+    final next = posState.copy();
+    final idx = next.addons.indexWhere((a) => a.id == addonId);
+    if (idx >= 0) {
+      next.addons[idx] = next.addons[idx].copyWith(stock: newStock);
+    }
+    posState = next.freeze();
+    if (!controller.isClosed) controller.add(posState);
+    unawaited(reload().catchError((Object _) => posState));
+    return newStock;
+  }
+
+  @override
+  Future<int> saveAddonRecipe({
+    required String addonId,
+    required List<AddonRecipeItem> items,
+  }) async {
+    final raw = await staffRpc<num>('save_addon_recipe', <String, dynamic>{
+      'p_addon_id': addonId,
+      'p_items': items.map((item) => item.toRpcJson()).toList(),
     });
     await reload();
     return raw.toInt();

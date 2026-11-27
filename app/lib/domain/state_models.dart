@@ -81,25 +81,32 @@ class OrderLineItem {
     required this.price,
     this.id,
     this.cost,
+    this.costSource = 'addon',
     this.modifiers = const <SelectedModifier>[],
     this.note = '',
   });
 
-  factory fromJson(Map<String, dynamic> json) => OrderLineItem(
-    type: (json['type'] as String?) ?? 'buffet',
-    id: json['id'] as String?,
-    name: json['name'] as String,
-    qty: (json['qty'] as num).toInt(),
-    price: (json['price'] as num).toInt(),
-    cost: (json['cost'] as num?)?.toInt(),
-    modifiers: json['modifiers'] is List<dynamic>
-        ? (json['modifiers'] as List<dynamic>)
-              .cast<Map<String, dynamic>>()
-              .map(SelectedModifier.fromJson)
-              .toList()
-        : const <SelectedModifier>[],
-    note: (json['note'] as String?) ?? '',
-  );
+  factory fromJson(Map<String, dynamic> json) {
+    final type = (json['type'] as String?) ?? 'buffet';
+    return OrderLineItem(
+      type: type,
+      id: json['id'] as String?,
+      name: json['name'] as String,
+      qty: (json['qty'] as num).toInt(),
+      price: (json['price'] as num).toInt(),
+      cost: (json['cost'] as num?)?.toInt(),
+      costSource:
+          ((json['costSource'] ?? json['cost_source']) as String?) ??
+          (type == 'buffet' ? 'buffet' : 'addon'),
+      modifiers: json['modifiers'] is List<dynamic>
+          ? (json['modifiers'] as List<dynamic>)
+                .cast<Map<String, dynamic>>()
+                .map(SelectedModifier.fromJson)
+                .toList()
+          : const <SelectedModifier>[],
+      note: (json['note'] as String?) ?? '',
+    );
+  }
 
   final String type;
   final String? id;
@@ -107,6 +114,7 @@ class OrderLineItem {
   final int qty;
   final int price;
   final int? cost;
+  final String costSource;
   final List<SelectedModifier> modifiers;
   final String note;
 
@@ -117,6 +125,7 @@ class OrderLineItem {
     'qty': qty,
     'price': price,
     if (cost != null) 'cost': cost,
+    if (costSource != 'addon') 'costSource': costSource,
     if (modifiers.isNotEmpty)
       'modifiers': modifiers.map((m) => m.toJson()).toList(),
     if (note.trim().isNotEmpty) 'note': note.trim(),
