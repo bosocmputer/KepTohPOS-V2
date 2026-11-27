@@ -1,6 +1,6 @@
 // Single place for site constants. Items marked PLACEHOLDER must be replaced before launch.
-export const SITE_URL = 'https://keptoh.pages.dev';
-export const APP_URL = 'https://keptoh-staging.vercel.app';
+export const SITE_URL = 'https://keptoh.com';
+export const APP_URL = 'https://pos.keptoh.com';
 // Cloudflare Web Analytics token. Empty string = beacon is not rendered.
 export const CF_ANALYTICS_TOKEN = '';
 // Contact channels
