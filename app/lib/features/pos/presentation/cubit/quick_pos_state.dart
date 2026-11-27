@@ -3,6 +3,21 @@ import 'package:app/domain/domain.dart';
 /// Discount entry mode for the quick counter POS cart.
 enum DiscountMode { baht, percent }
 
+/// Immutable snapshot used to undo an accidental cart clear.
+class QuickPosCartSnapshot {
+  const new({
+    required this.cart,
+    required this.discountMode,
+    required this.discount,
+    required this.discountPercent,
+  });
+
+  final List<CounterCartItem> cart;
+  final DiscountMode discountMode;
+  final int discount;
+  final double discountPercent;
+}
+
 /// Immutable UI state for the Quick Counter POS (`/pos`).
 class QuickPosState {
   const new({
@@ -69,6 +84,15 @@ class QuickPosState {
   }
 
   int get itemCount => cart.fold<int>(0, (sum, i) => sum + i.qty);
+
+  /// Aggregated cart quantity per addon ID for O(1) badge lookup on menu cards.
+  Map<String, int> get cartQtyByAddonId {
+    final map = <String, int>{};
+    for (final item in cart) {
+      map[item.addonId] = (map[item.addonId] ?? 0) + item.qty;
+    }
+    return map;
+  }
 
   int get rawSubtotal => cart.fold<int>(0, (sum, i) => sum + i.lineTotal);
 

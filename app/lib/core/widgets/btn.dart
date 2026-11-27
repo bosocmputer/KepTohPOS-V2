@@ -120,13 +120,15 @@ class Btn extends StatelessWidget {
         if ((loading || icon != null) && (label != null || child != null))
           const SizedBox(width: AppDimensions.space1_5),
         if (child != null)
-          DefaultTextStyle.merge(
-            style: TextStyle(
-              color: fgColor,
-              fontSize: fontSize,
-              fontWeight: fontWeight,
+          Flexible(
+            child: DefaultTextStyle.merge(
+              style: TextStyle(
+                color: fgColor,
+                fontSize: fontSize,
+                fontWeight: fontWeight,
+              ),
+              child: child!,
             ),
-            child: child!,
           )
         else if (label != null)
           Flexible(

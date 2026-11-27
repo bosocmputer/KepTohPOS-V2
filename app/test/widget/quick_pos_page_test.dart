@@ -310,7 +310,7 @@ void main() {
         );
         expect(find.byKey(const ValueKey('pos-product-water-1')), findsNothing);
 
-        // Tap Thai Tea -> opens ModifierPickerModal
+        // Tap Thai Tea -> opens ModifierPickerModal without red warning.
         await tester.tap(
           find.byKey(const ValueKey('pos-product-sample-dr-thai-tea')),
         );
@@ -321,14 +321,18 @@ void main() {
         );
         expect(
           find.byKey(const ValueKey('modifier-required-warning')),
-          findsOneWidget,
+          findsNothing,
         );
 
-        // Confirm disabled until required sweetness is selected
+        // Tapping confirm before required choice reveals warning & stays open.
         await tester.tap(find.byKey(const ValueKey('modifier-confirm-btn')));
         await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('modifier-picker-modal')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('modifier-required-warning')),
           findsOneWidget,
         );
 
@@ -397,8 +401,13 @@ void main() {
           findsOneWidget,
         );
 
-        // Insufficient cash disables confirm & warns
-        await tester.tap(find.byKey(const ValueKey('quick-tender-20')));
+        // Smart Quick Tender hides useless bills < total (20 not shown for ฿50)
+        expect(find.byKey(const ValueKey('quick-tender-20')), findsNothing);
+        // Insufficient cash entered manually disables confirm & warns
+        await tester.enterText(
+          find.byKey(const ValueKey('pos-cash-received-input')),
+          '20',
+        );
         await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('pos-cash-insufficient')),
@@ -523,76 +532,86 @@ void main() {
         final errors = <FlutterErrorDetails>[];
         final origOnError = FlutterError.onError;
         FlutterError.onError = errors.add;
-        addTearDown(() => FlutterError.onError = origOnError);
+        try {
+          // Mobile 390x844
+          await tester.binding.setSurfaceSize(const Size(390, 844));
+          addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        // Mobile 390x844
-        await tester.binding.setSurfaceSize(const Size(390, 844));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
+          final repo = MockPosRepository.fromState(
+            _makeDrinkStallState(),
+            sessionStaffId: 'st1',
+          );
 
-        final repo = MockPosRepository.fromState(
-          _makeDrinkStallState(),
-          sessionStaffId: 'st1',
-        );
-
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: AppTheme.build(brightness: Brightness.light),
-            home: Scaffold(
-              body: PosPage(repo: repo, now: fixedNow),
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.build(brightness: Brightness.light),
+              home: Scaffold(
+                body: PosPage(repo: repo, now: fixedNow),
+              ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(const ValueKey('pos-mobile-cart-bar')),
-          findsOneWidget,
-        );
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('pos-mobile-cart-bar')),
+            findsOneWidget,
+          );
 
-        // Open modifier picker bottom sheet on mobile
-        await tester.tap(
-          find.byKey(const ValueKey('pos-product-sample-dr-thai-tea')),
-        );
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(const ValueKey('modifier-picker-modal')),
-          findsOneWidget,
-        );
-        await tester.tap(
-          find.byKey(const ValueKey('modifier-opt-mg-sweet-sw-100')),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const ValueKey('modifier-confirm-btn')));
-        await tester.pumpAndSettle();
+          // Open modifier picker bottom sheet on mobile
+          await tester.tap(
+            find.byKey(const ValueKey('pos-product-sample-dr-thai-tea')),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('modifier-picker-modal')),
+            findsOneWidget,
+          );
+          await tester.tap(
+            find.byKey(const ValueKey('modifier-opt-mg-sweet-sw-100')),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('modifier-confirm-btn')));
+          await tester.pumpAndSettle();
 
-        // Open mobile cart bottom sheet -> tap checkout
-        await tester.tap(
-          find.byKey(const ValueKey('pos-mobile-open-cart-btn')),
-        );
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(const ValueKey('pos-mobile-cart-sheet')),
-          findsOneWidget,
-        );
-        await tester.tap(find.byKey(const ValueKey('pos-checkout-btn')));
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(const ValueKey('pos-checkout-modal')),
-          findsOneWidget,
-        );
+          // Open mobile cart bottom sheet -> tap checkout
+          await tester.tap(
+            find.byKey(const ValueKey('pos-mobile-open-cart-btn')),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('pos-mobile-cart-sheet')),
+            findsOneWidget,
+          );
+          await tester.tap(find.byKey(const ValueKey('pos-checkout-btn')));
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('pos-checkout-modal')),
+            findsOneWidget,
+          );
 
-        // Pay and verify success modal on mobile
-        await tester.tap(find.byKey(const ValueKey('pos-confirm-pay-btn')));
-        await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('pos-success-modal')), findsOneWidget);
-        await tester.tap(find.byKey(const ValueKey('pos-next-bill-btn')));
-        await tester.pumpAndSettle();
+          // Pay and verify success modal on mobile
+          await tester.tap(find.byKey(const ValueKey('pos-confirm-pay-btn')));
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('pos-success-modal')),
+            findsOneWidget,
+          );
+          await tester.tap(find.byKey(const ValueKey('pos-next-bill-btn')));
+          await tester.pumpAndSettle();
 
-        // Switch to Tablet 1024x768
-        await tester.binding.setSurfaceSize(const Size(1024, 768));
-        await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('pos-mobile-cart-bar')), findsNothing);
-        expect(find.byKey(const ValueKey('pos-checkout-btn')), findsOneWidget);
-
+          // Switch to Tablet 1024x768
+          await tester.binding.setSurfaceSize(const Size(1024, 768));
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('pos-mobile-cart-bar')),
+            findsNothing,
+          );
+          expect(
+            find.byKey(const ValueKey('pos-checkout-btn')),
+            findsOneWidget,
+          );
+        } finally {
+          FlutterError.onError = origOnError;
+        }
         expect(errors, isEmpty);
       },
     );
@@ -629,12 +648,13 @@ void main() {
       // Drink item without imageUrl renders drink icon via MenuItemImage,
       // not the generic dish cloche icon.
       final waterCard = find.byKey(const ValueKey('pos-product-water-1'));
-      expect(
-        find.descendant(of: waterCard, matching: find.byType(MenuItemImage)),
-        findsOneWidget,
+      final waterImg = find.descendant(
+        of: waterCard,
+        matching: find.byType(MenuItemImage),
       );
+      expect(waterImg, findsOneWidget);
       final waterIcon = tester.widget<Icon>(
-        find.descendant(of: waterCard, matching: find.byType(Icon)),
+        find.descendant(of: waterImg, matching: find.byType(Icon)),
       );
       expect(waterIcon.icon, HugeIcons.strokeRoundedSoftDrink01);
       expect(waterIcon.icon, isNot(HugeIcons.strokeRoundedDish01));
@@ -715,8 +735,8 @@ void main() {
           matching: find.byType(MenuItemImage),
         );
         expect(teaImgFinder, findsOneWidget);
-        expect(tester.widget<MenuItemImage>(teaImgFinder).height, 136);
-        expect(tester.getSize(teaImgFinder).height, 136);
+        expect(tester.widget<MenuItemImage>(teaImgFinder).height, 112);
+        expect(tester.getSize(teaImgFinder).height, 112);
         expect(
           tester.getSize(teaImgFinder).width,
           closeTo(tester.getSize(teaCard).width, 0.5),
@@ -730,9 +750,10 @@ void main() {
           ),
           findsOneWidget,
         );
+        // Cluttered 'เลือกตัวเลือก' badge is removed from photo cards
         expect(
           find.descendant(of: teaCard, matching: find.text('เลือกตัวเลือก')),
-          findsOneWidget,
+          findsNothing,
         );
 
         final waterCard = find.byKey(const ValueKey('pos-product-water-1'));
@@ -745,19 +766,19 @@ void main() {
         await tester.binding.setSurfaceSize(const Size(1024, 768));
         await tester.pumpAndSettle();
 
-        // 3. Mobile 390x844 -> imageHeight == 116 & full-width without overflow
+        // 3. Mobile 390x844 -> imageHeight == 96 & full-width without overflow
         await tester.binding.setSurfaceSize(const Size(390, 844));
         await tester.pumpAndSettle();
 
-        expect(tester.widget<MenuItemImage>(teaImgFinder).height, 116);
-        expect(tester.getSize(teaImgFinder).height, 116);
+        expect(tester.widget<MenuItemImage>(teaImgFinder).height, 96);
+        expect(tester.getSize(teaImgFinder).height, 96);
         expect(
           tester.getSize(teaImgFinder).width,
           closeTo(tester.getSize(teaCard).width, 0.5),
         );
         expect(
           find.descendant(of: teaCard, matching: find.text('เลือกตัวเลือก')),
-          findsOneWidget,
+          findsNothing,
         );
       },
     );

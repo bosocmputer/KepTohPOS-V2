@@ -106,7 +106,11 @@ class _PosViewState extends State<_PosView> {
     AddonItem addon,
   ) async {
     if (addon.modifierGroups.isNotEmpty) {
-      final result = await showModifierPickerModal(context, addon);
+      final result = await showModifierPickerModal(
+        context,
+        addon,
+        businessType: cubit.state.posState.shop.businessType,
+      );
       if (result != null) {
         cubit.addItem(
           addon,
@@ -118,6 +122,57 @@ class _PosViewState extends State<_PosView> {
       return;
     }
     cubit.addItem(addon);
+  }
+
+  Future<void> _onEditCartItem(
+    BuildContext context,
+    QuickPosCubit cubit,
+    int index,
+  ) async {
+    final state = cubit.state;
+    if (index < 0 || index >= state.cart.length) return;
+    final line = state.cart[index];
+    final addon = state.posState.addons
+        .where((a) => a.id == line.addonId)
+        .firstOrNull;
+    if (addon == null) return;
+    final result = await showModifierPickerModal(
+      context,
+      addon,
+      initialModifiers: line.modifiers,
+      initialQty: line.qty,
+      initialNote: line.note,
+      isEditMode: true,
+      businessType: state.posState.shop.businessType,
+    );
+    if (result != null) {
+      cubit.updateCartItem(
+        index,
+        modifiers: result.modifiers,
+        qty: result.qty,
+        note: result.note,
+      );
+    }
+  }
+
+  void _onClearCart(BuildContext context, QuickPosCubit cubit) {
+    final prevCount = cubit.state.itemCount;
+    final snap = cubit.clearCart();
+    if (prevCount < 2 || snap.cart.isEmpty) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 5),
+          content: Text('ล้างตะกร้าแล้ว ($prevCount รายการ)'),
+          action: SnackBarAction(
+            label: 'เลิกทำ',
+            onPressed: () => cubit.restoreCart(snap),
+          ),
+        ),
+      );
   }
 
   Future<void> _onSubmitSearch(
@@ -135,7 +190,14 @@ class _PosViewState extends State<_PosView> {
         break;
       }
     }
-    if (matched == null) return;
+    if (matched == null) {
+      cubit.setSearchQuery('');
+      showAppToast(context, 'ไม่พบสินค้าบาร์โค้ด $code');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchFocus.requestFocus();
+      });
+      return;
+    }
     cubit.setSearchQuery('');
     await _onTapProduct(context, cubit, matched);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -180,8 +242,9 @@ class _PosViewState extends State<_PosView> {
               isBottomSheet: true,
               onUpdateQty: cubit.updateCartQty,
               onRemoveItem: cubit.removeCartItem,
+              onEditItem: (idx) => unawaited(_onEditCartItem(ctx, cubit, idx)),
               onEditNote: cubit.updateCartNote,
-              onClearCart: cubit.clearCart,
+              onClearCart: () => _onClearCart(context, cubit),
               onDiscountChanged: cubit.setDiscountBaht,
               onDiscountModeChanged: cubit.setDiscountMode,
               onDiscountPercentChanged: cubit.setDiscountPercent,
@@ -197,87 +260,103 @@ class _PosViewState extends State<_PosView> {
     );
   }
 
+  static bool _catalogShouldRebuild(QuickPosState prev, QuickPosState curr) {
+    if (!identical(prev.posState, curr.posState)) return true;
+    if (prev.searchQuery != curr.searchQuery) return true;
+    if (prev.selectedCategory != curr.selectedCategory) return true;
+    if (prev.hasOpenShift != curr.hasOpenShift) return true;
+    final prevQty = prev.cartQtyByAddonId;
+    final currQty = curr.cartQtyByAddonId;
+    if (prevQty.length != currQty.length) return true;
+    for (final entry in currQty.entries) {
+      if (prevQty[entry.key] != entry.value) return true;
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<QuickPosCubit>();
-    return BlocBuilder<QuickPosCubit, QuickPosState>(
-      builder: (context, state) {
-        final t = context.tokens;
-        return Stack(
-          key: const ValueKey('quick-pos-page'),
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isWide = constraints.maxWidth >= 820;
-                if (isWide) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _buildCatalogColumn(
-                          context,
-                          cubit,
-                          state,
-                          isWide: true,
-                        ),
-                      ),
-                      SizedBox(
-                        width: AppDimensions.posCartWidth(constraints.maxWidth),
-                        child: PosCartPanel(
-                          state: state,
-                          onUpdateQty: cubit.updateCartQty,
-                          onRemoveItem: cubit.removeCartItem,
-                          onEditNote: cubit.updateCartNote,
-                          onClearCart: cubit.clearCart,
-                          onDiscountChanged: cubit.setDiscountBaht,
-                          onDiscountModeChanged: cubit.setDiscountMode,
-                          onDiscountPercentChanged: cubit.setDiscountPercent,
-                          onApplyPresetPercent: cubit.applyPresetPercent,
-                          onCheckout: () => _openCheckout(context, cubit),
-                        ),
-                      ),
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: _buildCatalogColumn(
-                        context,
-                        cubit,
-                        state,
-                        isWide: false,
+    final t = context.tokens;
+
+    Widget buildCatalog({required bool isWide}) =>
+        BlocBuilder<QuickPosCubit, QuickPosState>(
+          buildWhen: _catalogShouldRebuild,
+          builder: (context, state) =>
+              _buildCatalogColumn(context, cubit, state, isWide: isWide),
+        );
+
+    return Stack(
+      key: const ValueKey('quick-pos-page'),
+      children: [
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 820;
+            if (isWide) {
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: buildCatalog(isWide: true)),
+                  SizedBox(
+                    width: AppDimensions.posCartWidth(constraints.maxWidth),
+                    child: BlocBuilder<QuickPosCubit, QuickPosState>(
+                      builder: (context, state) => PosCartPanel(
+                        state: state,
+                        onUpdateQty: cubit.updateCartQty,
+                        onRemoveItem: cubit.removeCartItem,
+                        onEditItem: (idx) =>
+                            unawaited(_onEditCartItem(context, cubit, idx)),
+                        onEditNote: cubit.updateCartNote,
+                        onClearCart: () => _onClearCart(context, cubit),
+                        onDiscountChanged: cubit.setDiscountBaht,
+                        onDiscountModeChanged: cubit.setDiscountMode,
+                        onDiscountPercentChanged: cubit.setDiscountPercent,
+                        onApplyPresetPercent: cubit.applyPresetPercent,
+                        onCheckout: () => _openCheckout(context, cubit),
                       ),
                     ),
-                    _MobileCartBar(
-                      state: state,
-                      onOpenCart: () => _openMobileCartSheet(context, cubit),
-                      onCheckout: () => _openCheckout(context, cubit),
-                    ),
-                  ],
-                );
-              },
-            ),
-            if (state.lastCompletedBill != null)
-              Positioned.fill(
-                child: Material(
-                  color: t.scrim,
-                  child: SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppDimensions.space4),
-                      child: PosSuccessModal(
-                        shop: state.posState.shop,
-                        bill: state.lastCompletedBill!,
-                        onNextBill: cubit.dismissCompletedBill,
-                      ),
+                  ),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: buildCatalog(isWide: false)),
+                BlocBuilder<QuickPosCubit, QuickPosState>(
+                  builder: (context, state) => _MobileCartBar(
+                    state: state,
+                    onOpenCart: () => _openMobileCartSheet(context, cubit),
+                    onCheckout: () => _openCheckout(context, cubit),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+        BlocSelector<QuickPosCubit, QuickPosState, (ShopConfig, BillRecord?)>(
+          selector: (s) => (s.posState.shop, s.lastCompletedBill),
+          builder: (context, tuple) {
+            final (shop, bill) = tuple;
+            if (bill == null) return const SizedBox.shrink();
+            return Positioned.fill(
+              child: Material(
+                color: t.scrim,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppDimensions.space4),
+                    child: PosSuccessModal(
+                      shop: shop,
+                      bill: bill,
+                      onNextBill: cubit.dismissCompletedBill,
                     ),
                   ),
                 ),
               ),
-          ],
-        );
-      },
+            );
+          },
+        ),
+      ],
     );
   }
 
@@ -289,6 +368,7 @@ class _PosViewState extends State<_PosView> {
   }) {
     final addons = state.filteredAddons;
     final categories = state.categories;
+    final cartQtyMap = state.cartQtyByAddonId;
     final pad = isWide ? AppDimensions.space5 : AppDimensions.space3;
     final guideWidget =
         widget.setupGuide ??
@@ -393,14 +473,14 @@ class _PosViewState extends State<_PosView> {
             sliver: SliverGrid(
               gridDelegate: isWide
                   ? const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 236,
-                      mainAxisExtent: 232,
+                      maxCrossAxisExtent: 210,
+                      mainAxisExtent: 196,
                       crossAxisSpacing: AppDimensions.space3,
                       mainAxisSpacing: AppDimensions.space3,
                     )
                   : const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
-                      mainAxisExtent: 210,
+                      mainAxisExtent: 178,
                       crossAxisSpacing: AppDimensions.space2_5,
                       mainAxisSpacing: AppDimensions.space2_5,
                     ),
@@ -408,7 +488,8 @@ class _PosViewState extends State<_PosView> {
                 final addon = addons[index];
                 return _ProductCard(
                   addon: addon,
-                  imageHeight: isWide ? 136 : 116,
+                  cartQty: cartQtyMap[addon.id] ?? 0,
+                  imageHeight: isWide ? 112 : 96,
                   onTap: () => _onTapProduct(context, cubit, addon),
                 );
               }, childCount: addons.length),
@@ -523,11 +604,13 @@ class _CategoryChip extends StatelessWidget {
 class _ProductCard extends StatelessWidget {
   const new({
     required this.addon,
+    required this.cartQty,
     required this.imageHeight,
     required this.onTap,
   });
 
   final AddonItem addon;
+  final int cartQty;
   final double imageHeight;
   final VoidCallback onTap;
 
@@ -535,7 +618,7 @@ class _ProductCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final tt = Theme.of(context).textTheme;
-    final hasMods = addon.modifierGroups.isNotEmpty;
+    final inCart = cartQty > 0;
 
     return Material(
       key: ValueKey('pos-product-${addon.id}'),
@@ -543,7 +626,10 @@ class _ProductCard extends StatelessWidget {
       color: t.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-        side: BorderSide(color: t.line),
+        side: BorderSide(
+          color: inCart ? t.primary : t.line,
+          width: inCart ? AppDimensions.borderBold : AppDimensions.borderThin,
+        ),
       ),
       child: InkWell(
         onTap: onTap,
@@ -573,34 +659,57 @@ class _ProductCard extends StatelessWidget {
                   ),
                   if (addon.isSample)
                     Positioned(
-                      left: 8,
-                      top: 8,
+                      left: 6,
+                      top: 6,
                       child: Pill(
                         key: ValueKey('pos-sample-badge-${addon.id}'),
                         label: 'ตัวอย่าง',
                         tone: PillTone.orange,
                       ),
                     ),
-                  if (addon.stock <= 0)
-                    const Positioned(
-                      right: 8,
-                      top: 8,
-                      child: Pill(label: 'สต็อก 0', tone: PillTone.red),
+                  if (inCart)
+                    Positioned(
+                      right: 6,
+                      top: 6,
+                      child: Container(
+                        key: ValueKey('pos-cart-badge-${addon.id}'),
+                        constraints: const BoxConstraints(
+                          minWidth: 26,
+                          minHeight: 26,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 7),
+                        decoration: BoxDecoration(
+                          color: t.primary,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          '$cartQty',
+                          style: tt.labelSmall?.copyWith(
+                            color: t.onPrimary,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const <FontFeature>[
+                              FontFeature.tabularFigures(),
+                            ],
+                          ),
+                        ),
+                      ),
                     )
-                  else if (hasMods)
+                  else if (addon.stock <= 0)
                     const Positioned(
-                      right: 8,
-                      top: 8,
-                      child: Pill(label: 'เลือกตัวเลือก'),
+                      right: 6,
+                      top: 6,
+                      child: Pill(label: 'สต็อก 0', tone: PillTone.red),
                     ),
                 ],
               ),
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       addon.name,
@@ -609,21 +718,42 @@ class _ProductCard extends StatelessWidget {
                       style: tt.bodyMedium?.copyWith(
                         color: t.ink,
                         fontWeight: FontWeight.w700,
-                        height: 1.25,
+                        height: 1.2,
                       ),
                     ),
-                    const Spacer(),
-                    Text(
-                      bahtSmart(addon.price),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tt.titleMedium?.copyWith(
-                        color: t.primaryInk,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const <FontFeature>[
-                          FontFeature.tabularFigures(),
-                        ],
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            bahtSmart(addon.price),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: tt.titleMedium?.copyWith(
+                              color: t.primaryInk,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const <FontFeature>[
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: inCart ? t.primary : t.primarySoft,
+                            borderRadius: BorderRadius.circular(
+                              AppDimensions.radiusSm,
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: AppIcon(
+                            'plus',
+                            size: AppDimensions.iconXs,
+                            color: inCart ? t.onPrimary : t.primaryInk,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

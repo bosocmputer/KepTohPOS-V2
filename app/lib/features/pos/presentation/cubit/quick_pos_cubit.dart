@@ -119,6 +119,51 @@ class QuickPosCubit extends Cubit<QuickPosState> {
     emit(state.copyWith(cart: nextCart, errorMessage: ''));
   }
 
+  /// Updates an existing cart line's modifiers, quantity, and note in place.
+  /// Merges cleanly if another cart line already has the same signature + note.
+  void updateCartItem(
+    int index, {
+    required List<SelectedModifier> modifiers,
+    required int qty,
+    required String note,
+  }) {
+    if (index < 0 || index >= state.cart.length) return;
+    final nextCart = List<CounterCartItem>.from(state.cart);
+    if (qty <= 0) {
+      nextCart.removeAt(index);
+    } else {
+      final normalizedNote = _normalizeNote(note);
+      final sig = _modifierSignature(modifiers);
+      final updated = nextCart[index].copyWith(
+        modifiers: List<SelectedModifier>.unmodifiable(modifiers),
+        qty: qty,
+        note: normalizedNote,
+      );
+      final mergeIdx = nextCart.indexWhere(
+        (item) =>
+            item.addonId == updated.addonId &&
+            _modifierSignature(item.modifiers) == sig &&
+            item.note.trim() == normalizedNote,
+      );
+      if (mergeIdx >= 0 && mergeIdx != index) {
+        final mergedQty = nextCart[mergeIdx].qty + updated.qty;
+        nextCart[mergeIdx] = nextCart[mergeIdx].copyWith(qty: mergedQty);
+        nextCart.removeAt(index);
+      } else {
+        nextCart[index] = updated;
+      }
+    }
+    final nextSubtotal = nextCart.fold<int>(0, (sum, i) => sum + i.lineTotal);
+    emit(
+      state.copyWith(
+        cart: nextCart,
+        discount: _recomputeDiscount(nextSubtotal),
+        discountError: nextCart.isEmpty ? '' : state.discountError,
+        errorMessage: '',
+      ),
+    );
+  }
+
   void updateCartQty(int index, int delta) {
     if (index < 0 || index >= state.cart.length) return;
     final nextCart = List<CounterCartItem>.from(state.cart);
@@ -153,12 +198,46 @@ class QuickPosCubit extends Cubit<QuickPosState> {
     );
   }
 
-  void clearCart() {
+  /// Clears the cart and returns a snapshot that can be passed to [restoreCart]
+  /// for accidental clear-cart recovery (Undo).
+  QuickPosCartSnapshot clearCart() {
+    final snapshot = QuickPosCartSnapshot(
+      cart: List<CounterCartItem>.unmodifiable(state.cart),
+      discountMode: state.discountMode,
+      discount: state.discount,
+      discountPercent: state.discountPercent,
+    );
     emit(
       state.copyWith(
         cart: const <CounterCartItem>[],
         discount: 0,
         discountPercent: 0,
+        discountError: '',
+        errorMessage: '',
+      ),
+    );
+    return snapshot;
+  }
+
+  /// Restores a previously cleared cart snapshot.
+  void restoreCart(QuickPosCartSnapshot snapshot) {
+    if (snapshot.cart.isEmpty) return;
+    final restoredCart = List<CounterCartItem>.from(snapshot.cart);
+    final nextSubtotal = restoredCart.fold<int>(
+      0,
+      (sum, i) => sum + i.lineTotal,
+    );
+    emit(
+      state.copyWith(
+        cart: restoredCart,
+        discountMode: snapshot.discountMode,
+        discountPercent: snapshot.discountPercent,
+        discount: _recomputeDiscount(
+          nextSubtotal,
+          mode: snapshot.discountMode,
+          bahtDiscount: snapshot.discount,
+          percent: snapshot.discountPercent,
+        ),
         discountError: '',
         errorMessage: '',
       ),

@@ -87,15 +87,28 @@ class MenuItemImage extends StatelessWidget {
   final double borderRadius;
   final BoxFit fit;
 
-  Uint8List? _tryDecodeDataUrl(String url) {
+  static const int _maxDataUrlCache = 64;
+  static final Map<String, Uint8List> _dataUrlCache = <String, Uint8List>{};
+
+  static Uint8List? _tryDecodeDataUrl(String url) {
     if (!url.startsWith('data:image/')) return null;
+    final cached = _dataUrlCache.remove(url);
+    if (cached != null) {
+      _dataUrlCache[url] = cached;
+      return cached;
+    }
     final comma = url.indexOf(',');
     if (comma < 0) return null;
     final b64 = url.substring(comma + 1).trim();
     if (b64.isEmpty) return null;
     try {
       final bytes = base64Decode(b64);
-      return bytes.isNotEmpty ? bytes : null;
+      if (bytes.isEmpty) return null;
+      if (_dataUrlCache.length >= _maxDataUrlCache) {
+        _dataUrlCache.remove(_dataUrlCache.keys.first);
+      }
+      _dataUrlCache[url] = bytes;
+      return bytes;
     } on Object {
       return null;
     }
@@ -130,6 +143,14 @@ class MenuItemImage extends StatelessWidget {
       return _placeholder(context, w, h);
     }
 
+    final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
+    final cacheW = w.isFinite && w > 0
+        ? (w * dpr).round().clamp(32, 1024)
+        : null;
+    final cacheH = h.isFinite && h > 0
+        ? (h * dpr).round().clamp(32, 1024)
+        : null;
+
     final memoryBytes = _tryDecodeDataUrl(trimmed);
     if (memoryBytes != null) {
       return ClipRRect(
@@ -138,6 +159,9 @@ class MenuItemImage extends StatelessWidget {
           memoryBytes,
           width: w,
           height: h,
+          cacheWidth: cacheW,
+          cacheHeight: cacheH,
+          gaplessPlayback: true,
           fit: fit,
           errorBuilder: (_, _, _) => _placeholder(context, w, h),
         ),
@@ -150,6 +174,9 @@ class MenuItemImage extends StatelessWidget {
         trimmed,
         width: w,
         height: h,
+        cacheWidth: cacheW,
+        cacheHeight: cacheH,
+        gaplessPlayback: true,
         fit: fit,
         loadingBuilder: (ctx, child, progress) =>
             progress == null ? child : _placeholder(ctx, w, h),

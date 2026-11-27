@@ -17,6 +17,7 @@ class PosCartPanel extends StatefulWidget {
     required this.onDiscountChanged,
     required this.onCheckout,
     super.key,
+    this.onEditItem,
     this.onEditNote,
     this.onDiscountModeChanged,
     this.onDiscountPercentChanged,
@@ -27,6 +28,7 @@ class PosCartPanel extends StatefulWidget {
   final QuickPosState state;
   final void Function(int index, int delta) onUpdateQty;
   final void Function(int index) onRemoveItem;
+  final void Function(int index)? onEditItem;
   final void Function(int index, String note)? onEditNote;
   final VoidCallback onClearCart;
   final ValueChanged<String> onDiscountChanged;
@@ -127,6 +129,9 @@ class _PosCartPanelState extends State<PosCartPanel> {
               item: state.cart[index],
               onUpdateQty: (delta) => widget.onUpdateQty(index, delta),
               onRemove: () => widget.onRemoveItem(index),
+              onEditItem: widget.onEditItem == null
+                  ? null
+                  : () => widget.onEditItem!(index),
               onEditNote: widget.onEditNote == null
                   ? null
                   : () => _openNoteDialog(context, index, state.cart[index]),
@@ -270,6 +275,44 @@ class _PosCartPanelState extends State<PosCartPanel> {
                     style: tt.labelSmall?.copyWith(
                       color: t.danger,
                       fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ] else if (calc.subtotal > 0 &&
+                    calc.discount * 2 >= calc.subtotal) ...[
+                  const SizedBox(height: AppDimensions.space1_5),
+                  Container(
+                    key: const ValueKey('pos-discount-high-warning'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDimensions.space2_5,
+                      vertical: AppDimensions.space1_5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: t.primarySoft,
+                      borderRadius: BorderRadius.circular(
+                        AppDimensions.radiusSm,
+                      ),
+                      border: Border.all(color: t.primary),
+                    ),
+                    child: Row(
+                      children: [
+                        AppIcon(
+                          'alert',
+                          size: AppDimensions.iconXs,
+                          color: t.primaryInk,
+                        ),
+                        const SizedBox(width: AppDimensions.space1_5),
+                        Expanded(
+                          child: Text(
+                            'ส่วนลดสูง '
+                            '(${(calc.discount * 100 / calc.subtotal).round()}%'
+                            ') — ตรวจสอบก่อนคิดเงิน',
+                            style: tt.labelSmall?.copyWith(
+                              color: t.primaryInk,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -494,6 +537,7 @@ class _CartLineTile extends StatelessWidget {
     required this.item,
     required this.onUpdateQty,
     required this.onRemove,
+    this.onEditItem,
     this.onEditNote,
   });
 
@@ -501,6 +545,7 @@ class _CartLineTile extends StatelessWidget {
   final CounterCartItem item;
   final ValueChanged<int> onUpdateQty;
   final VoidCallback onRemove;
+  final VoidCallback? onEditItem;
   final VoidCallback? onEditNote;
 
   @override
@@ -509,6 +554,52 @@ class _CartLineTile extends StatelessWidget {
     final tt = Theme.of(context).textTheme;
     final modSummary = formatModifierSummary(item.modifiers);
     final trimmedNote = item.note.trim();
+
+    final headerRow = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item.addonName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: tt.bodyMedium?.copyWith(
+                  color: t.ink,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (modSummary.isNotEmpty) ...[
+                const SizedBox(height: AppDimensions.spaceHalf),
+                Text(modSummary, style: tt.bodySmall?.copyWith(color: t.muted)),
+              ],
+              if (trimmedNote.isNotEmpty) ...[
+                const SizedBox(height: AppDimensions.spaceHalf),
+                Text(
+                  'หมายเหตุ: $trimmedNote',
+                  key: ValueKey('cart-note-text-$index'),
+                  style: tt.bodySmall?.copyWith(
+                    color: t.primaryInk,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: AppDimensions.space2),
+        Text(
+          bahtSmart(item.lineTotal),
+          style: tt.titleSmall?.copyWith(
+            color: t.ink,
+            fontWeight: FontWeight.w700,
+            fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
 
     return Container(
       key: ValueKey('pos-cart-item-$index'),
@@ -521,56 +612,15 @@ class _CartLineTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.addonName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: tt.bodyMedium?.copyWith(
-                        color: t.ink,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (modSummary.isNotEmpty) ...[
-                      const SizedBox(height: AppDimensions.spaceHalf),
-                      Text(
-                        modSummary,
-                        style: tt.bodySmall?.copyWith(color: t.muted),
-                      ),
-                    ],
-                    if (trimmedNote.isNotEmpty) ...[
-                      const SizedBox(height: AppDimensions.spaceHalf),
-                      Text(
-                        'หมายเหตุ: $trimmedNote',
-                        key: ValueKey('cart-note-text-$index'),
-                        style: tt.bodySmall?.copyWith(
-                          color: t.primaryInk,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppDimensions.space2),
-              Text(
-                bahtSmart(item.lineTotal),
-                style: tt.titleSmall?.copyWith(
-                  color: t.ink,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const <FontFeature>[
-                    FontFeature.tabularFigures(),
-                  ],
-                ),
-              ),
-            ],
-          ),
+          if (onEditItem != null)
+            InkWell(
+              key: ValueKey('cart-edit-item-$index'),
+              onTap: onEditItem,
+              borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+              child: headerRow,
+            )
+          else
+            headerRow,
           if (onEditNote != null) ...[
             const SizedBox(height: AppDimensions.space1_5),
             Material(

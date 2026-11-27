@@ -42,6 +42,7 @@ class ModifierGroup {
     required this.name,
     this.required = false,
     this.multi = false,
+    this.defaultOptionId,
     this.options = const <ModifierOption>[],
   });
 
@@ -50,6 +51,8 @@ class ModifierGroup {
     name: (json['name'] as String?) ?? '',
     required: (json['required'] as bool?) ?? false,
     multi: (json['multi'] as bool?) ?? false,
+    defaultOptionId:
+        (json['defaultOptionId'] ?? json['default_option_id']) as String?,
     options: ((json['options'] as List<dynamic>?) ?? const <dynamic>[])
         .cast<Map<String, dynamic>>()
         .map(ModifierOption.fromJson)
@@ -60,19 +63,38 @@ class ModifierGroup {
   final String name;
   final bool required;
   final bool multi;
+
+  /// Optional option ID pre-selected when opening the modifier picker.
+  final String? defaultOptionId;
+
   final List<ModifierOption> options;
+
+  /// Returns [defaultOptionId] if it matches an existing option in [options].
+  String? resolveDefaultOptionId() {
+    final def = defaultOptionId?.trim();
+    if (def == null || def.isEmpty) return null;
+    for (final opt in options) {
+      if (opt.id == def) return opt.id;
+    }
+    return null;
+  }
 
   ModifierGroup copyWith({
     String? id,
     String? name,
     bool? required,
     bool? multi,
+    String? defaultOptionId,
+    bool clearDefaultOptionId = false,
     List<ModifierOption>? options,
   }) => ModifierGroup(
     id: id ?? this.id,
     name: name ?? this.name,
     required: required ?? this.required,
     multi: multi ?? this.multi,
+    defaultOptionId: clearDefaultOptionId
+        ? null
+        : (defaultOptionId ?? this.defaultOptionId),
     options: options ?? this.options,
   );
 
@@ -81,6 +103,8 @@ class ModifierGroup {
     'name': name,
     'required': required,
     'multi': multi,
+    if (defaultOptionId != null && defaultOptionId!.trim().isNotEmpty)
+      'defaultOptionId': defaultOptionId,
     'options': options.map((o) => o.toJson()).toList(),
   };
 }
