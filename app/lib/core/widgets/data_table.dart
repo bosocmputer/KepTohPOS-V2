@@ -86,7 +86,13 @@ class PosDataTable<T> extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final minW = columns.length > 5 ? 640.0 : 320.0;
+            final fixedW = columns.fold<double>(
+              0,
+              (sum, c) => sum + (c.width ?? 0),
+            );
+            final minW = columns.length > 5
+                ? math.max<double>(640, fixedW + 560)
+                : 320.0;
             final tableWidth = constraints.hasBoundedWidth
                 ? math.max<double>(constraints.maxWidth, minW)
                 : 520.0;

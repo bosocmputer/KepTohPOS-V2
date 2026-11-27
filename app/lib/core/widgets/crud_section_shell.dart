@@ -53,6 +53,7 @@ class CrudSectionShell<T> extends StatelessWidget {
           key: col.key,
           label: col.label,
           flex: col.flex,
+          width: col.width,
           align: col.align,
           cellBuilder: (ctx, item) => Padding(
             padding: const EdgeInsets.only(right: AppDimensions.space2_5),

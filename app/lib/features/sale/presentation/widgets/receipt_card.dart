@@ -228,23 +228,38 @@ class ReceiptCard extends StatelessWidget {
 
   Widget _buildLineItem(AppTokens t, TextTheme tt, OrderLineItem l) {
     final modSummary = formatModifierSummary(l.modifiers);
-    if (modSummary.isEmpty) {
+    final trimmedNote = l.note.trim();
+    if (modSummary.isEmpty && trimmedNote.isEmpty) {
       return _row(t, tt, '${l.name} × ${l.qty}', baht(l.qty * l.price), true);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _row(t, tt, '${l.name} × ${l.qty}', baht(l.qty * l.price), true),
-        Padding(
-          padding: const EdgeInsets.only(
-            left: AppDimensions.space3,
-            bottom: AppDimensions.space1,
+        if (modSummary.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(
+              left: AppDimensions.space3,
+              bottom: trimmedNote.isNotEmpty
+                  ? AppDimensions.spaceHalf
+                  : AppDimensions.space1,
+            ),
+            child: Text(
+              modSummary,
+              style: tt.labelSmall?.copyWith(color: t.muted),
+            ),
           ),
-          child: Text(
-            modSummary,
-            style: tt.labelSmall?.copyWith(color: t.muted),
+        if (trimmedNote.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(
+              left: AppDimensions.space3,
+              bottom: AppDimensions.space1,
+            ),
+            child: Text(
+              'หมายเหตุ: $trimmedNote',
+              style: tt.labelSmall?.copyWith(color: t.muted),
+            ),
           ),
-        ),
       ],
     );
   }

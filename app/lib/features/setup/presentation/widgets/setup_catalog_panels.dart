@@ -253,7 +253,7 @@ class SetupCatalogPanel extends StatelessWidget {
           DataTableCol<AddonItem>(
             key: 'stock',
             label: 'คงเหลือ',
-            width: 116,
+            width: 148,
             cellBuilder: (_, a) {
               if (a.stockMode == 'none') {
                 return const Pill(label: 'ไม่ตัดสต็อก');

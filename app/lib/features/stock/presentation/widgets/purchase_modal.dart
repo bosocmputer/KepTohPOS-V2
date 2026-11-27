@@ -122,6 +122,7 @@ class _PurchaseModalState extends State<PurchaseModal> {
     final t = context.tokens;
     final tt = Theme.of(context).textTheme;
     final s = widget.state.posState;
+    final isBuffet = ShopModeProfile.fromShop(s.shop).useBuffetPackages;
 
     return RootOverlayBox(
       child: Material(
@@ -239,8 +240,11 @@ class _PurchaseModalState extends State<PurchaseModal> {
                       const SizedBox(width: AppDimensions.space2_5),
                       Expanded(
                         child: Text(
-                          'ร้านหมูกระทะซื้อของซ้ำทุกวัน '
-                          'กดครั้งเดียวแล้วแก้เฉพาะตัวเลข',
+                          isBuffet
+                              ? 'ร้านบุฟเฟต์/หมูกระทะซื้อของซ้ำทุกวัน '
+                                    'กดครั้งเดียวแล้วแก้เฉพาะตัวเลข'
+                              : 'ซื้อวัตถุดิบซ้ำทุกวัน '
+                                    'กดครั้งเดียวแล้วแก้เฉพาะตัวเลข',
                           style: tt.bodySmall?.copyWith(color: t.muted),
                         ),
                       ),
