@@ -66,10 +66,17 @@ class HeadsCount {
 
 /// Input line for `calcOrder` (`{ addon, qty }`).
 class AddonLineInput {
-  const new({required this.addon, required this.qty});
+  const new({
+    required this.addon,
+    required this.qty,
+    this.costOverride,
+    this.costSource,
+  });
 
   final AddonItem addon;
   final int qty;
+  final int? costOverride;
+  final String? costSource;
 }
 
 /// Calculated order line item (`buffet` or `addon`).

@@ -447,5 +447,246 @@ void main() {
       expect(strippedTot['addonCost'], isNull);
       expect(strippedTot['recipeCost'], isNull);
     });
+
+    test('BOM recipeCost & orderOf update from latest purchase price without '
+        'mutating ing.lastCost', () {
+      final s = _buildDrinkShopState();
+      final at = DateTime(2026, 11, 27, 10);
+      openShift(s, staffId: 'st1', floatAmount: 100000, now: at);
+
+      // Before new purchase: 0.025*22000 + 0.06*5500 = 550 + 330 = 880 satang
+      final baseUnitCosts = latestIngredientUnitCostMap(s);
+      final tea = s.addons.firstWhere((a) => a.id == 'ad-tea');
+      final ingMap = <String, IngredientItem>{
+        for (final i in s.ingredients) i.id: i,
+      };
+      expect(
+        calcAddonRecipeCostSatang(
+          tea,
+          s.addonRecipes,
+          ingMap,
+          unitCostByIngId: baseUnitCosts,
+        ),
+        880,
+      );
+
+      // Record a new purchase of ing-tea at 30000 satang/kg (300 THB/kg):
+      // New recipe cost = 0.025*30000 + 0.06*5500 = 750 + 330 = 1080 satang
+      final saved = savePurchase(
+        s,
+        date: '2026-11-27',
+        supplierId: '',
+        lines: const <PurchaseLine>[
+          PurchaseLine(ingId: 'ing-tea', qty: 2, total: 60000),
+        ],
+        me: s.staff.first,
+        now: at,
+      );
+      expect(saved, isTrue);
+      // ing.lastCost remains unchanged (computeLedger & latestPurchase resolve)
+      expect(
+        s.ingredients.firstWhere((i) => i.id == 'ing-tea').lastCost,
+        22000,
+      );
+
+      final bill = sellCounterInState(
+        s,
+        billId: 'b-new-cost',
+        items: const <CounterCartItem>[
+          CounterCartItem(
+            addonId: 'ad-tea',
+            addonName: 'ชาไทย',
+            basePrice: 4500,
+            qty: 2,
+          ),
+        ],
+        methodId: 'pm-cash',
+        received: 10000,
+        at: at,
+      );
+      expect(bill.lines.single.cost, 1080);
+      expect(bill.lines.single.costSource, 'recipe');
+
+      // Buffet orderOf also resolves BOM recipe cost for recipe-mode addons
+      final order = orderOf(
+        s,
+        null,
+        TableTotals(ad: const <String, int>{'ad-tea': 2}),
+      );
+      expect(order.lines.single.cost, 1080);
+      expect(order.lines.single.costSource, 'recipe');
+    });
+
+    test('computeDashboardSummary addonSales reflects bill discounts and '
+        'excludes VAT while ignoring service charge', () {
+      const today = '2026-11-27';
+      final at = DateTime(2026, 11, 27, 11);
+      final s = PosState(
+        startDate: today,
+        shop: const ShopConfig(
+          name: 'ร้านน้ำ VAT รวม',
+          businessType: BusinessType.drinkStall,
+          vatMode: 'included',
+          servicePct: 10,
+        ),
+        packages: const <PackageItem>[],
+        addons: <AddonItem>[
+          AddonItem(
+            id: 'ad1',
+            name: 'ลาเต้',
+            category: 'กาแฟ',
+            price: 10700,
+            cost: 2000,
+            stock: 20,
+          ),
+        ],
+        suppliers: const <SupplierItem>[],
+        ingredients: const <IngredientItem>[],
+        tables: const <DiningTable>[],
+        staff: const <StaffMember>[
+          StaffMember(id: 'st1', name: 'เจ้าของ', role: 'owner', pin: '1111'),
+        ],
+        payments: const <PaymentMethod>[
+          PaymentMethod(id: 'pm-cash', name: 'เงินสด', type: 'cash'),
+        ],
+        expenseTypes: const <ExpenseType>[],
+        fixedCosts: const <FixedCostItem>[],
+      );
+      openShift(s, staffId: 'st1', floatAmount: 100000, now: at);
+      // 1x 10700, discount 700 -> netSubtotal = 10000, service 10% = 1000,
+      // total = 11000, VAT 7% included = 720, net (excl VAT) = 10280,
+      // item revenue (excl service & VAT) = 11000 - 720 - 1000 = 9280
+      sellCounterInState(
+        s,
+        billId: 'b-vat',
+        items: const <CounterCartItem>[
+          CounterCartItem(
+            addonId: 'ad1',
+            addonName: 'ลาเต้',
+            basePrice: 10700,
+            cost: 2000,
+            qty: 1,
+          ),
+        ],
+        methodId: 'pm-cash',
+        received: 11000,
+        discount: 700,
+        at: at,
+      );
+
+      final ledger = computeLedger(s, today: today);
+      final summary = computeDashboardSummary(s, ledger, today: today);
+      expect(summary.addonSales.single.rev, closeTo(9280, 1e-6));
+      expect(summary.addonSales.single.grossProfit, closeTo(7280, 1e-6));
+    });
+
+    test('qrExtraLinesForOpenTable emits buffet type so QR extras enter '
+        'buffetNet rather than 100%-profit addonSales', () {
+      const today = '2026-11-27';
+      final now = DateTime(2026, 11, 27, 12);
+      final s = PosState(
+        startDate: today,
+        shop: const ShopConfig(
+          name: 'ร้านบุฟเฟต์ QR',
+          businessType: BusinessType.buffetQr,
+        ),
+        packages: const <PackageItem>[
+          PackageItem(
+            id: 'pk1',
+            name: 'บุฟเฟต์ 299',
+            adultPrice: 29900,
+            childPrice: 14900,
+          ),
+        ],
+        addons: <AddonItem>[],
+        suppliers: const <SupplierItem>[],
+        ingredients: const <IngredientItem>[
+          IngredientItem(
+            id: 'ing-beef',
+            name: 'วากิว',
+            unit: 'กก.',
+            lastCost: 50000,
+            par: 5,
+            supplierId: '',
+            category: 'เนื้อวัว',
+            use: 0.2,
+          ),
+        ],
+        tables: const <DiningTable>[
+          DiningTable(id: 't1', name: 'T01', seats: 4, zone: 'หลัก'),
+        ],
+        staff: const <StaffMember>[
+          StaffMember(id: 'st1', name: 'เจ้าของ', role: 'owner', pin: '1111'),
+        ],
+        payments: const <PaymentMethod>[
+          PaymentMethod(id: 'pm-cash', name: 'เงินสด', type: 'cash'),
+        ],
+        expenseTypes: const <ExpenseType>[],
+        fixedCosts: const <FixedCostItem>[],
+      );
+      s.initialStock['ing-beef'] = const StockLot(qty: 5, cost: 50000);
+      openShift(s, staffId: 'st1', floatAmount: 100000, now: now);
+      openOrAdd(
+        s,
+        s.tables.first,
+        TableTotals(a: 2),
+        'after',
+        'pk1',
+        '',
+        sessionId: 'ses-1',
+        now: now,
+      );
+      s.qrOrders.add(
+        QrOrderRecord(
+          id: 'qo-1',
+          sessionId: 'ses-1',
+          tableId: 't1',
+          tableName: 'T01',
+          orderNo: 1,
+          status: 'served',
+          createdAt: now,
+          updatedAt: now,
+          items: const <QrOrderLine>[
+            QrOrderLine(
+              id: 'qoi-1',
+              menuItemId: 'qm-1',
+              itemName: 'วากิว A5',
+              qty: 1,
+              priceExtra: 10000,
+            ),
+          ],
+        ),
+      );
+
+      final extras = qrExtraLinesForOpenTable(
+        s,
+        s.openTables['t1']!,
+        tableId: 't1',
+      );
+      expect(extras.single.type, 'buffet');
+      expect(extras.single.costSource, 'buffet');
+
+      settle(
+        s,
+        s.tables.first,
+        TableTotals(a: 2),
+        s.staff.first,
+        timing: 'after',
+        pkgId: 'pk1',
+        method: s.payments.first,
+        received: 70000,
+        billId: 'b-qr-extra',
+        sessionId: 'ses-1',
+        now: now,
+      );
+      s.counts[today] = const <String, double>{'ing-beef': 4.5};
+
+      final led = computeLedger(s, today: today);
+      final day = led.byDate[today]!;
+      expect(day.buffetNet, closeTo(69800, 1e-6)); // 2*29900 + 10000
+      expect(day.addonNet, 0);
+      final summary = computeDashboardSummary(s, led, today: today);
+      expect(summary.addonSales, isEmpty);
+    });
   });
 }

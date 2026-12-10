@@ -93,6 +93,7 @@ class SetupCatalogPanel extends StatelessWidget {
     final ingById = <String, IngredientItem>{
       for (final i in s.ingredients) i.id: i,
     };
+    final unitCosts = latestIngredientUnitCostMap(s);
     final recipesByAddon = <String, List<AddonRecipeItem>>{};
     for (final r in s.addonRecipes) {
       (recipesByAddon[r.addonId] ??= <AddonRecipeItem>[]).add(r);
@@ -229,7 +230,12 @@ class SetupCatalogPanel extends StatelessWidget {
             cellBuilder: (ctx, a) {
               final recipes = recipesByAddon[a.id] ?? const <AddonRecipeItem>[];
               final recipeCost = a.stockMode == 'recipe' && recipes.isNotEmpty
-                  ? calcAddonRecipeCostSatang(a, recipes, ingById)
+                  ? calcAddonRecipeCostSatang(
+                      a,
+                      recipes,
+                      ingById,
+                      unitCostByIngId: unitCosts,
+                    )
                   : null;
               if (recipeCost != null) {
                 return Wrap(

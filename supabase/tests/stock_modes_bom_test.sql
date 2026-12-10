@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(27);
+select plan(28);
 
 create schema tests;
 create function tests.q(p_role text, p_uid uuid, p_anon boolean, p_sql text) returns text
@@ -342,6 +342,34 @@ select is(
   (select count(*)::int from addons where shop_id = tests.val('shop_gen')::uuid and stock_mode = 'tracked'),
   '3:5',
   'general_pos seed อาหารทำสด 3 รายการเป็น none และเครื่องดื่ม/ขนม 5 รายการเป็น tracked'
+);
+
+-- 28: record_purchase updates BOM calc_addon_recipe_cost for sell_counter_bill
+select tests.device_a(format(
+  $$select record_purchase(%L, '90000000-0000-0000-0000-000000000001', '2026-11-28', null, '', %L::jsonb, '2026-11-28T01:00:00Z', false)$$,
+  tests.val('tok'),
+  jsonb_build_array(jsonb_build_object('ingredient_id', tests.val('ing_thai_tea'), 'qty', 2, 'total', 80000))::text
+));
+-- เดิม ผงชาไทย 22000 -> ใหม่ 40000 สตางค์/กก. => ส่วนต่าง 0.025 * 18000 = +450 สตางค์ (1490 -> 1940)
+select tests.device_a(format(
+  $$select sell_counter_bill(%L, '80000000-0000-0000-0000-000000000005', %L::jsonb, %L, 5000, 4500, '2026-11-28T02:00:00Z')::text$$,
+  tests.val('tok'),
+  jsonb_build_array(
+    jsonb_build_object(
+      'addon_id', tests.val('thai_tea'),
+      'qty', 1,
+      'modifiers', jsonb_build_array(
+        jsonb_build_object('group_id', 'sweetness', 'option_id', 's100'),
+        jsonb_build_object('group_id', 'serve_type', 'option_id', 'iced')
+      )
+    )
+  )::text,
+  tests.val('cash_a')
+));
+select is(
+  (select cost from bill_lines where bill_id = '80000000-0000-0000-0000-000000000005'),
+  1940::bigint,
+  'BOM cost บน sell_counter_bill อัปเดตตามราคาซื้อเข้าล่าสุดอัตโนมัติ'
 );
 
 select * from finish();

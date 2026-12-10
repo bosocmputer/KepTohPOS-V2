@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:app/domain/models.dart';
+import 'package:app/domain/order_calc.dart';
 import 'package:app/domain/pos_command_exception.dart';
 import 'package:app/domain/roles.dart';
 import 'package:app/domain/settle.dart';
@@ -64,6 +65,7 @@ BillRecord sellCounterInState(
   final ingById = <String, IngredientItem>{
     for (final i in s.ingredients) i.id: i,
   };
+  final unitCosts = latestIngredientUnitCostMap(s);
   final recipesByAddon = <String, List<AddonRecipeItem>>{};
   for (final r in s.addonRecipes) {
     (recipesByAddon[r.addonId] ??= <AddonRecipeItem>[]).add(r);
@@ -84,6 +86,7 @@ BillRecord sellCounterInState(
             recipesByAddon[addon.id] ?? const <AddonRecipeItem>[],
             ingById,
             optionIds: optionIds,
+            unitCostByIngId: unitCosts,
           );
           if (recipeCost != null) {
             lineCost = recipeCost;

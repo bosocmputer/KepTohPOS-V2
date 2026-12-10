@@ -8,7 +8,10 @@ import 'package:app/features/pos/presentation/widgets/pos_success_modal.dart';
 import 'package:app/features/sale/presentation/widgets/receipt_card.dart';
 import 'package:app/features/setup/presentation/pages/setup_page.dart';
 import 'package:app/features/setup/presentation/widgets/setup_shop_form_parts.dart';
+import 'package:app/features/stock/presentation/bloc/stock_count_bloc.dart';
+import 'package:app/features/stock/presentation/widgets/stock_count_tab.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 PosState _buildNonBuffetState({
@@ -883,6 +886,95 @@ void main() {
       expect(find.text('ต้นทุนต่อยอดขาย'), findsOneWidget);
       expect(find.text('30.0%'), findsOneWidget);
       expect(find.text('Food cost'), findsNothing);
+    });
+
+    testWidgets('StockCountTab mobile weekly hint adapts to drink_stall vs '
+        'buffet_classic', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      const weeklyIngs = <IngredientItem>[
+        IngredientItem(
+          id: 'ing-d',
+          name: 'นมสด',
+          unit: 'ลิตร',
+          supplierId: 'sup1',
+          category: 'วัตถุดิบ',
+          use: 0,
+          lastCost: 5000,
+          par: 5,
+        ),
+        IngredientItem(
+          id: 'ing-w',
+          name: 'น้ำตาล',
+          unit: 'กก.',
+          supplierId: 'sup1',
+          category: 'วัตถุดิบ',
+          use: 0,
+          lastCost: 3000,
+          par: 2,
+          countFreq: 'weekly',
+        ),
+      ];
+
+      final drinkRepo = MockPosRepository.fromState(
+        _buildNonBuffetState(
+          businessType: BusinessType.drinkStall,
+          now: fixedNow,
+          ingredients: weeklyIngs,
+          withSale: false,
+        ),
+        sessionStaffId: 'st1',
+      );
+      final drinkBloc = StockCountBloc(repository: drinkRepo, now: fixedNow);
+      addTearDown(drinkBloc.close);
+      await tester.pumpWidget(
+        _wrap(
+          BlocProvider<StockCountBloc>.value(
+            value: drinkBloc,
+            child: StockCountTab(staff: drinkRepo.state.staff.first),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('ระบบใช้ค่าประมาณจากสูตร BOM หรือยอดบิล'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('ระบบใช้ค่าประมาณจากอัตราใช้ต่อหัว'),
+        findsNothing,
+      );
+
+      final buffetState = _buildNonBuffetState(
+        businessType: BusinessType.buffetClassic,
+        now: fixedNow,
+        ingredients: weeklyIngs,
+        withSale: false,
+      );
+      final buffetRepo = MockPosRepository.fromState(
+        buffetState,
+        sessionStaffId: 'st1',
+      );
+      final buffetBloc = StockCountBloc(repository: buffetRepo, now: fixedNow);
+      addTearDown(buffetBloc.close);
+      await tester.pumpWidget(
+        _wrap(
+          BlocProvider<StockCountBloc>.value(
+            value: buffetBloc,
+            child: StockCountTab(
+              key: const ValueKey('buffet-stock-hint'),
+              staff: buffetRepo.state.staff.first,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('ระบบใช้ค่าประมาณจากอัตราใช้ต่อหัว'),
+        findsOneWidget,
+      );
     });
   });
 }

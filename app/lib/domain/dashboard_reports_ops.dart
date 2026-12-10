@@ -192,12 +192,15 @@ DashboardSummary computeDashboardSummary(
   final addonAgg = <String, ({int q, double rev, double cost})>{};
   for (final b in s.sales) {
     if (!b.voided && dateSet.contains(b.date)) {
+      final itemNetFactor = b.subtotal != 0
+          ? (b.total - b.vat - b.service) / b.subtotal
+          : 1.0;
       for (final l in b.lines) {
         if (l.type == 'addon') {
           final prev = addonAgg[l.name] ?? (q: 0, rev: 0.0, cost: 0.0);
           addonAgg[l.name] = (
             q: prev.q + l.qty,
-            rev: prev.rev + l.qty * l.price,
+            rev: prev.rev + l.qty * l.price * itemNetFactor,
             cost: prev.cost + l.qty * (l.cost ?? 0),
           );
         }

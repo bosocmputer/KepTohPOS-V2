@@ -52,6 +52,12 @@ class _StockCountTabState extends State<StockCountTab> {
     final screenW = MediaQuery.sizeOf(context).width;
     final isMobile = screenW <= AppDimensions.mobileBp;
     final curId = state.currentIngredientId;
+    final isBuffet = ShopModeProfile.fromShop(
+      state.posState.shop,
+    ).useBuffetPackages;
+    final weeklyHintPrefix = isBuffet
+        ? 'ระบบใช้ค่าประมาณจากอัตราใช้ต่อหัว'
+        : 'ระบบใช้ค่าประมาณจากสูตร BOM หรือยอดบิล';
 
     final listColumn = SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
@@ -90,7 +96,7 @@ class _StockCountTabState extends State<StockCountTab> {
                 'ของนับรายสัปดาห์ '
                 '(นับวัน${kDowNames[state.posState.shop.weeklyCountDow % 7]}) '
                 '${state.skippedWeeklyCount} รายการ '
-                'ระบบใช้ค่าประมาณจากอัตราใช้ต่อหัว',
+                '$weeklyHintPrefix',
                 style: tt.bodySmall?.copyWith(color: t.muted),
               ),
             ],

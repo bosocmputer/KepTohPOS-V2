@@ -299,6 +299,7 @@ mixin SupabasePosSaleCommands on SupabasePosBase, SupabasePosOffline
       final ingById = <String, IngredientItem>{
         for (final i in next.ingredients) i.id: i,
       };
+      final unitCosts = latestIngredientUnitCostMap(next);
       final rawLines = ((row['lines'] as List<dynamic>?) ?? const <dynamic>[])
           .cast<Row>();
       final mappedLines = rawLines.map((l) {
@@ -321,6 +322,7 @@ mixin SupabasePosSaleCommands on SupabasePosBase, SupabasePosOffline
                     next.addonRecipes,
                     ingById,
                     optionIds: mods,
+                    unitCostByIngId: unitCosts,
                   ) ??
                   addon.cost;
             } else {

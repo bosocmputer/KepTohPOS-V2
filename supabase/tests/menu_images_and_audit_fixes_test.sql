@@ -211,13 +211,14 @@ select is(
   57600::bigint,
   'settle_bill คำนวณยอดรวมบุฟเฟต์ + QR price_extra ถูกต้อง (576.00 บาท)'
 );
--- 15: bill_lines มี snapshot ของ เนื้อวากิว A5 qty=2 price=8900
+-- 15: bill_lines มี snapshot ของ เนื้อวากิว A5 qty=2 price=8900 และจัดเป็น buffet
 select is(
   (select count(*)::int from bill_lines
    where bill_id = 'b0000000-0000-0000-0000-000000000001'
-     and type = 'addon' and name = 'เนื้อวากิว A5' and qty = 2 and price = 8900),
+     and type = 'buffet' and cost_source = 'buffet'
+     and name = 'เนื้อวากิว A5' and qty = 2 and price = 8900),
   1,
-  'bill_lines บันทึก snapshot ชื่อ จำนวน และราคา price_extra ถูกต้อง'
+  'bill_lines บันทึก snapshot ชื่อ จำนวน และราคา price_extra เป็น buffet ถูกต้อง'
 );
 -- 16: รายการ price_extra = 0 ไม่ถูกสร้างเป็น bill_line
 select is(

@@ -116,8 +116,9 @@ RecipeDraftRow recipeDraftFromItem(AddonRecipeItem item, IngredientItem? ing) {
 /// for live preview.
 int calcDraftBaseRecipeCostSatang(
   List<RecipeDraftRow> drafts,
-  Map<String, IngredientItem> ingById,
-) {
+  Map<String, IngredientItem> ingById, {
+  Map<String, double>? unitCostByIngId,
+}) {
   var total = 0.0;
   for (final row in drafts) {
     if (row.modifierOptionId.isNotEmpty) continue;
@@ -125,7 +126,9 @@ int calcDraftBaseRecipeCostSatang(
     if (ing == null) continue;
     final baseQty = recipeDraftBaseQty(row, ing.unit);
     if (baseQty == null || baseQty <= 0) continue;
-    total += baseQty * ing.lastCost;
+    final unitCost =
+        unitCostByIngId?[row.ingredientId] ?? ing.lastCost.toDouble();
+    total += baseQty * unitCost;
   }
   return total.round();
 }
@@ -138,6 +141,7 @@ class SetupAddonRecipeSection extends StatelessWidget {
     required this.ingredients,
     required this.drafts,
     required this.onChanged,
+    this.unitCostByIngId,
     super.key,
   });
 
@@ -145,6 +149,7 @@ class SetupAddonRecipeSection extends StatelessWidget {
   final List<IngredientItem> ingredients;
   final List<RecipeDraftRow> drafts;
   final ValueChanged<List<RecipeDraftRow>> onChanged;
+  final Map<String, double>? unitCostByIngId;
 
   List<({String id, String label})> get _modifierOptions {
     final opts = <({String id, String label})>[
@@ -197,7 +202,11 @@ class SetupAddonRecipeSection extends StatelessWidget {
     };
     final modOpts = _modifierOptions;
     final hasMods = modOpts.length > 1;
-    final recipeCostSatang = calcDraftBaseRecipeCostSatang(drafts, ingById);
+    final recipeCostSatang = calcDraftBaseRecipeCostSatang(
+      drafts,
+      ingById,
+      unitCostByIngId: unitCostByIngId,
+    );
     final marginSatang = addon.price - recipeCostSatang;
     final marginPct = addon.price > 0
         ? (marginSatang / addon.price * 100).round()

@@ -96,7 +96,8 @@ CalculatedOrder calcOrder(
           name: l.addon.name,
           qty: l.qty,
           price: l.addon.price,
-          cost: l.addon.cost,
+          cost: l.costOverride ?? l.addon.cost,
+          costSource: l.costSource ?? 'addon',
         ),
       );
     }
@@ -227,11 +228,12 @@ List<OrderLineItem> qrExtraLinesForOpenTable(
       grouped.values
           .map(
             (g) => OrderLineItem(
-              type: 'addon',
+              type: 'buffet',
               id: g.id,
               name: g.name,
               qty: g.qty,
               price: g.price,
+              costSource: 'buffet',
             ),
           )
           .toList()
@@ -242,6 +244,31 @@ List<OrderLineItem> qrExtraLinesForOpenTable(
   return result;
 }
 
+/// Resolves each ingredient's latest unit cost (satang) from purchase history
+/// (`purchases` ordered oldest to newest) falling back to `ing.lastCost`.
+Map<String, double> latestIngredientUnitCostMap(PosState s) {
+  final result = <String, double>{
+    for (final ing in s.ingredients) ing.id: ing.lastCost.toDouble(),
+  };
+  if (s.purchases.isEmpty) return result;
+  final sorted = List<PurchaseRecord>.from(s.purchases)
+    ..sort((a, b) {
+      final dCmp = a.date.compareTo(b.date);
+      if (dCmp != 0) return dCmp;
+      final atCmp = a.at.compareTo(b.at);
+      if (atCmp != 0) return atCmp;
+      return a.id.compareTo(b.id);
+    });
+  for (final p in sorted) {
+    for (final l in p.lines) {
+      if (l.qty > 0) {
+        result[l.ingId] = l.total / l.qty;
+      }
+    }
+  }
+  return result;
+}
+
 /// Calculates an order for [t] against state [s] (`orderOf`).
 CalculatedOrder orderOf(
   PosState s,
@@ -249,16 +276,46 @@ CalculatedOrder orderOf(
   TableTotals t, {
   List<OrderLineItem> extraLines = const <OrderLineItem>[],
   String? roundingOverride,
-}) => calcOrder(
-  s.shop,
-  pkg,
-  t.a,
-  t.c,
-  t.f,
-  s.addons.map((x) => AddonLineInput(addon: x, qty: t.ad[x.id] ?? 0)).toList(),
-  extraLines: extraLines,
-  roundingOverride: roundingOverride,
-);
+}) {
+  final ingById = <String, IngredientItem>{
+    for (final i in s.ingredients) i.id: i,
+  };
+  final unitCosts = latestIngredientUnitCostMap(s);
+  final recipesByAddon = <String, List<AddonRecipeItem>>{};
+  for (final r in s.addonRecipes) {
+    (recipesByAddon[r.addonId] ??= <AddonRecipeItem>[]).add(r);
+  }
+  final addonInputs = s.addons.map((x) {
+    final qty = t.ad[x.id] ?? 0;
+    if (qty > 0 && x.stockMode == 'recipe') {
+      final rc = calcAddonRecipeCostSatang(
+        x,
+        recipesByAddon[x.id] ?? const <AddonRecipeItem>[],
+        ingById,
+        unitCostByIngId: unitCosts,
+      );
+      if (rc != null) {
+        return AddonLineInput(
+          addon: x,
+          qty: qty,
+          costOverride: rc,
+          costSource: 'recipe',
+        );
+      }
+    }
+    return AddonLineInput(addon: x, qty: qty);
+  }).toList();
+  return calcOrder(
+    s.shop,
+    pkg,
+    t.a,
+    t.c,
+    t.f,
+    addonInputs,
+    extraLines: extraLines,
+    roundingOverride: roundingOverride,
+  );
+}
 
 /// Returns the unpaid balance for open table [o] (`tableDue`), including any
 /// unsettled QR menu extras (`priceExtra > 0`) in both `before` and `after`

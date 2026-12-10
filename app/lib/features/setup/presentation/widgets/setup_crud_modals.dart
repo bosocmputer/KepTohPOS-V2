@@ -508,6 +508,9 @@ class _SetupCrudEditorModalState extends State<SetupCrudEditorModal> {
             addon: _addon,
             ingredients: ingredients,
             drafts: _recipeDrafts,
+            unitCostByIngId: latestIngredientUnitCostMap(
+              widget.cubit.state.posState,
+            ),
             onChanged: (next) => setState(() {
               _recipeDrafts = next;
               _err = '';

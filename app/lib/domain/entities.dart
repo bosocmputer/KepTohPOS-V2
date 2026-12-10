@@ -245,6 +245,7 @@ int? calcAddonRecipeCostSatang(
   List<AddonRecipeItem> recipes,
   Map<String, IngredientItem> ingById, {
   Set<String> optionIds = const <String>{},
+  Map<String, double>? unitCostByIngId,
 }) {
   var matched = false;
   var total = 0.0;
@@ -257,7 +258,9 @@ int? calcAddonRecipeCostSatang(
     final ing = ingById[r.ingredientId];
     if (ing == null) continue;
     matched = true;
-    total += r.qty * ing.lastCost;
+    final unitCost =
+        unitCostByIngId?[r.ingredientId] ?? ing.lastCost.toDouble();
+    total += r.qty * unitCost;
   }
   if (!matched) return null;
   return total.round();
