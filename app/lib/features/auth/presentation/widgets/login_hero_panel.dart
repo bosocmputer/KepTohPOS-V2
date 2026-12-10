@@ -81,12 +81,31 @@ class LoginHeroPanel extends StatelessWidget {
                 const SizedBox(height: AppDimensions.space3),
                 _HeroMetricRow('ยอดขาย (ก่อน VAT)', baht(last.net)),
                 const SizedBox(height: AppDimensions.space1_5),
-                _HeroMetricRow('ต้นทุนวัตถุดิบ', baht(last.ingCost)),
-                const SizedBox(height: AppDimensions.space1_5),
-                _HeroMetricRow(
-                  'Food cost',
-                  last.foodPct != null ? '${fmt(last.foodPct, 1)}%' : '–',
-                ),
+                if (state.useBuffetPackages) ...[
+                  _HeroMetricRow('ต้นทุนวัตถุดิบ', baht(last.ingCost)),
+                  const SizedBox(height: AppDimensions.space1_5),
+                  _HeroMetricRow(
+                    'Food cost',
+                    last.foodPct != null ? '${fmt(last.foodPct, 1)}%' : '–',
+                  ),
+                ] else ...[
+                  _HeroMetricRow(
+                    'ต้นทุนสินค้า',
+                    baht((last.ingCost ?? 0) + last.addonCost),
+                  ),
+                  const SizedBox(height: AppDimensions.space1_5),
+                  _HeroMetricRow(
+                    'ต้นทุนต่อยอดขาย',
+                    last.net > 0
+                        ? '${fmt(
+                            ((last.ingCost ?? 0) + last.addonCost) /
+                                last.net *
+                                100,
+                            1,
+                          )}%'
+                        : '–',
+                  ),
+                ],
               ],
             ),
           ),

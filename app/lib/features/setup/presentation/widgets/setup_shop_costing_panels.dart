@@ -55,6 +55,7 @@ class _SetupShopPanelState extends State<SetupShopPanel> {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final tt = Theme.of(context).textTheme;
+    final profile = ShopModeProfile.fromShop(_v);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -146,38 +147,82 @@ class _SetupShopPanelState extends State<SetupShopPanel> {
                       numKey: true,
                     ),
                   ),
-                  _row(
-                    _dd(
-                      'รูปแบบชำระเงินเริ่มต้น',
-                      _v.payTiming,
-                      kPayTimings,
-                      (s) => _v.copyWith(payTiming: s),
+                  if (profile.useTables) ...[
+                    _row(
+                      _dd(
+                        'รูปแบบชำระเงินเริ่มต้น',
+                        _v.payTiming,
+                        kPayTimings,
+                        (s) => _v.copyWith(payTiming: s),
+                      ),
+                      _dd(
+                        'การปัดเศษยอดสุทธิ',
+                        _v.rounding,
+                        kRoundingModes,
+                        (s) => _v.copyWith(rounding: s),
+                      ),
                     ),
-                    _dd(
-                      'การปัดเศษยอดสุทธิ',
-                      _v.rounding,
-                      kRoundingModes,
-                      (s) => _v.copyWith(rounding: s),
+                    _row(
+                      _txt(
+                        'เงินทอนตั้งต้นกะ (บาท)',
+                        bahtInputText(_v.defaultFloat),
+                        (s) => _v.copyWith(defaultFloat: parseBaht(s)),
+                        numKey: true,
+                      ),
+                      _txt(
+                        'ที่อยู่ร้าน (บนใบเสร็จ)',
+                        _v.address,
+                        (s) => _v.copyWith(address: s),
+                      ),
                     ),
-                  ),
-                  _row(
-                    _txt(
-                      'เงินทอนตั้งต้นกะ (บาท)',
-                      bahtInputText(_v.defaultFloat),
-                      (s) => _v.copyWith(defaultFloat: parseBaht(s)),
-                      numKey: true,
+                    _row(
+                      _txt(
+                        'ข้อความท้ายใบเสร็จ',
+                        _v.receiptFooter,
+                        (s) => _v.copyWith(receiptFooter: s),
+                      ),
+                      _dd(
+                        'เวลาตัดรอบวันขาย',
+                        _v.dayCutoffMinutes.toString(),
+                        kDayCutoffs,
+                        (s) =>
+                            _v.copyWith(dayCutoffMinutes: int.tryParse(s) ?? 0),
+                        hint: 'บิลก่อนเวลานี้นับเป็นยอดขายของวันก่อนหน้า',
+                        ddKey: const ValueKey('setup-day-cutoff-dropdown'),
+                      ),
                     ),
-                    _txt(
-                      'ที่อยู่ร้าน (บนใบเสร็จ)',
-                      _v.address,
-                      (s) => _v.copyWith(address: s),
+                    AppSwitch(
+                      value: _v.useTimer,
+                      label: 'แสดงตัวจับเวลาโต๊ะ (นาทีที่นั่งทาน / เตือน)',
+                      onChanged: (on) =>
+                          setState(() => _v = _v.copyWith(useTimer: on)),
                     ),
-                  ),
-                  _row(
-                    _txt(
-                      'ข้อความท้ายใบเสร็จ',
-                      _v.receiptFooter,
-                      (s) => _v.copyWith(receiptFooter: s),
+                  ] else ...[
+                    _row(
+                      _dd(
+                        'การปัดเศษยอดสุทธิ',
+                        _v.rounding,
+                        kRoundingModes,
+                        (s) => _v.copyWith(rounding: s),
+                      ),
+                      _txt(
+                        'เงินทอนตั้งต้นกะ (บาท)',
+                        bahtInputText(_v.defaultFloat),
+                        (s) => _v.copyWith(defaultFloat: parseBaht(s)),
+                        numKey: true,
+                      ),
+                    ),
+                    _row(
+                      _txt(
+                        'ที่อยู่ร้าน (บนใบเสร็จ)',
+                        _v.address,
+                        (s) => _v.copyWith(address: s),
+                      ),
+                      _txt(
+                        'ข้อความท้ายใบเสร็จ',
+                        _v.receiptFooter,
+                        (s) => _v.copyWith(receiptFooter: s),
+                      ),
                     ),
                     _dd(
                       'เวลาตัดรอบวันขาย',
@@ -188,13 +233,7 @@ class _SetupShopPanelState extends State<SetupShopPanel> {
                       hint: 'บิลก่อนเวลานี้นับเป็นยอดขายของวันก่อนหน้า',
                       ddKey: const ValueKey('setup-day-cutoff-dropdown'),
                     ),
-                  ),
-                  AppSwitch(
-                    value: _v.useTimer,
-                    label: 'แสดงตัวจับเวลาโต๊ะ (นาทีที่นั่งทาน / เตือน)',
-                    onChanged: (on) =>
-                        setState(() => _v = _v.copyWith(useTimer: on)),
-                  ),
+                  ],
                 ],
               ),
             );

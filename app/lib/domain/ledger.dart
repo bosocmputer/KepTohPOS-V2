@@ -162,6 +162,7 @@ LedgerResult computeLedger(PosState s, {String? today}) {
         : cnt != null;
 
     final headsW = a + c * w;
+    final activity = isBuffet ? headsW : billCount.toDouble();
     final rows = <IngredientDayRow>[];
     var ingCost = 0.0;
 
@@ -194,6 +195,7 @@ LedgerResult computeLedger(PosState s, {String? today}) {
       final unit = sh.costMethod == 'last' ? last : avg;
       final weekly = ing.countFreq == 'weekly';
       final has = cnt != null && cnt.containsKey(ing.id);
+      final recipeUsed = recipeUsedByIng[ing.id] ?? 0.0;
 
       double? closing;
       double? used;
@@ -205,7 +207,7 @@ LedgerResult computeLedger(PosState s, {String? today}) {
         last: last,
         rate: cur.rate,
         sinceUsed: cur.sinceUsed,
-        sinceHeads: cur.sinceHeads + headsW,
+        sinceHeads: cur.sinceHeads + activity,
       );
 
       if (has) {
@@ -215,7 +217,7 @@ LedgerResult computeLedger(PosState s, {String? today}) {
           used = math.max<double>(0, used);
         }
         final tu = cur.sinceUsed + used;
-        final th = cur.sinceHeads + headsW;
+        final th = cur.sinceHeads + activity;
         next = IngredientLedgerState(
           qty: closing,
           avg: avg,
@@ -226,9 +228,16 @@ LedgerResult computeLedger(PosState s, {String? today}) {
         );
       } else if (closed && weekly) {
         est = true;
-        used = cur.rate == null
-            ? 0
-            : math.min<double>(math.max<double>(avail, 0), cur.rate! * headsW);
+        if (!isBuffet && recipeUsed > 0) {
+          used = math.min<double>(math.max<double>(avail, 0), recipeUsed);
+        } else {
+          used = cur.rate == null
+              ? 0
+              : math.min<double>(
+                  math.max<double>(avail, 0),
+                  cur.rate! * activity,
+                );
+        }
         closing = avail - used;
         next = IngredientLedgerState(
           qty: closing,
@@ -236,7 +245,7 @@ LedgerResult computeLedger(PosState s, {String? today}) {
           last: last,
           rate: cur.rate,
           sinceUsed: cur.sinceUsed + used,
-          sinceHeads: cur.sinceHeads + headsW,
+          sinceHeads: cur.sinceHeads + activity,
         );
       }
 
@@ -246,7 +255,6 @@ LedgerResult computeLedger(PosState s, {String? today}) {
       }
       st[ing.id] = next;
 
-      final recipeUsed = recipeUsedByIng[ing.id] ?? 0.0;
       final theoreticalClosing = avail - recipeUsed;
       final variance = used != null ? used - recipeUsed : null;
 

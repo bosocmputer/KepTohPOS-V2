@@ -296,6 +296,191 @@ void main() {
         expect(closed.netProfit, 1500); // 13500 - 2000 - 10000
       }
     });
+
+    test('weekly ingredient estimation in drink_stall uses BOM recipeUsed '
+        'when present on uncounted closed days', () {
+      const day1 = '2026-11-25';
+      const day2 = '2026-11-26';
+      const ingTea = IngredientItem(
+        id: 'ing-tea',
+        name: 'ผงชาไทย',
+        unit: 'กก.',
+        supplierId: 'sup1',
+        category: 'วัตถุดิบร้านน้ำ',
+        use: 0,
+        lastCost: 20000,
+        par: 2,
+        countFreq: 'weekly',
+      );
+      final s = PosState(
+        startDate: day1,
+        shop: const ShopConfig(
+          name: 'ร้านน้ำ BOM Weekly',
+          businessType: BusinessType.drinkStall,
+          fixedCostDivisor: 'open',
+        ),
+        packages: const <PackageItem>[],
+        addons: <AddonItem>[
+          AddonItem(
+            id: 'ad-tea',
+            name: 'ชาไทย',
+            category: 'ชา',
+            price: 4500,
+            cost: 1000,
+            stock: 50,
+            stockMode: 'recipe',
+          ),
+        ],
+        suppliers: const <SupplierItem>[
+          SupplierItem(id: 'sup1', name: 'ตลาดสด'),
+        ],
+        ingredients: const <IngredientItem>[ingTea],
+        addonRecipes: const <AddonRecipeItem>[
+          AddonRecipeItem(
+            id: 'r-tea',
+            addonId: 'ad-tea',
+            ingredientId: 'ing-tea',
+            qty: 0.05,
+          ),
+        ],
+        tables: const <DiningTable>[],
+        staff: const <StaffMember>[
+          StaffMember(id: 'st1', name: 'เจ้าของ', role: 'owner', pin: '1111'),
+        ],
+        payments: const <PaymentMethod>[
+          PaymentMethod(id: 'pm-cash', name: 'เงินสด', type: 'cash'),
+        ],
+        expenseTypes: const <ExpenseType>[],
+        fixedCosts: const <FixedCostItem>[],
+      );
+      s.initialStock['ing-tea'] = const StockLot(qty: 5, cost: 20000);
+      // Day 1 is counted (no change: closing 5.0)
+      s.counts[day1] = const <String, double>{'ing-tea': 5.0};
+
+      // Day 2 sells 4 cups -> recipeUsed = 4 * 0.05 = 0.2 kg
+      // Other ingredient counted on day 2 or same count map without ing-tea
+      // triggers weekly estimation on a closed day.
+      final day2At = DateTime(2026, 11, 26, 11);
+      openShift(s, staffId: 'st1', floatAmount: 100000, now: day2At);
+      sellCounterInState(
+        s,
+        billId: 'b-w-1',
+        items: const <CounterCartItem>[
+          CounterCartItem(
+            addonId: 'ad-tea',
+            addonName: 'ชาไทย',
+            basePrice: 4500,
+            qty: 4,
+          ),
+        ],
+        methodId: 'pm-cash',
+        received: 20000,
+        at: day2At,
+      );
+      s.counts[day2] = const <String, double>{};
+
+      final led = computeLedger(s, today: day2);
+      final d2 = led.byDate[day2]!;
+      expect(d2.closed, isTrue);
+      expect(d2.rows.single.est, isTrue);
+      expect(d2.rows.single.used, closeTo(0.2, 1e-6));
+      expect(d2.rows.single.cost, closeTo(4000, 1e-4)); // 0.2 * 20000
+    });
+
+    test('weekly ingredient estimation in general_pos without BOM uses '
+        'rate * billCount instead of 0', () {
+      const day1 = '2026-11-24';
+      const day2 = '2026-11-25';
+      const day3 = '2026-11-26';
+      const ingOil = IngredientItem(
+        id: 'ing-oil',
+        name: 'น้ำมันพืช',
+        unit: 'ลิตร',
+        supplierId: 'sup1',
+        category: 'เครื่องปรุง',
+        use: 0,
+        lastCost: 5000,
+        par: 5,
+        countFreq: 'weekly',
+      );
+      final s = _baseState(
+        businessType: BusinessType.generalPos,
+        startDate: day1,
+        ingredients: const <IngredientItem>[ingOil],
+      );
+      s.initialStock['ing-oil'] = const StockLot(qty: 10, cost: 5000);
+      openShift(
+        s,
+        staffId: 'st1',
+        floatAmount: 100000,
+        now: DateTime(2026, 11, 24, 10),
+      );
+
+      // Day 1: 2 bills, actual count uses 2 liters -> rate = 1.0 L/bill
+      sellCounterInState(
+        s,
+        billId: 'b-gp-d1-1',
+        items: const <CounterCartItem>[
+          CounterCartItem(
+            addonId: 'ad2',
+            addonName: 'ข้าวกะเพรา',
+            basePrice: 6000,
+            cost: 2200,
+            qty: 1,
+          ),
+        ],
+        methodId: 'pm-cash',
+        received: 6000,
+        at: DateTime(2026, 11, 24, 11),
+      );
+      sellCounterInState(
+        s,
+        billId: 'b-gp-d1-2',
+        items: const <CounterCartItem>[
+          CounterCartItem(
+            addonId: 'ad2',
+            addonName: 'ข้าวกะเพรา',
+            basePrice: 6000,
+            cost: 2200,
+            qty: 1,
+          ),
+        ],
+        methodId: 'pm-cash',
+        received: 6000,
+        at: DateTime(2026, 11, 24, 12),
+      );
+      s.counts[day1] = const <String, double>{'ing-oil': 8.0};
+
+      // Day 2: 3 bills, closed without ing-oil count -> est 1.0 * 3 = 3.0 L
+      for (var i = 0; i < 3; i++) {
+        sellCounterInState(
+          s,
+          billId: 'b-gp-d2-$i',
+          items: const <CounterCartItem>[
+            CounterCartItem(
+              addonId: 'ad2',
+              addonName: 'ข้าวกะเพรา',
+              basePrice: 6000,
+              cost: 2200,
+              qty: 1,
+            ),
+          ],
+          methodId: 'pm-cash',
+          received: 6000,
+          at: DateTime(2026, 11, 25, 11 + i),
+        );
+      }
+      s.counts[day2] = const <String, double>{};
+
+      final led = computeLedger(s, today: day3);
+      final d1Row = led.byDate[day1]!.rows.single;
+      final d2Row = led.byDate[day2]!.rows.single;
+      expect(d1Row.used, closeTo(2.0, 1e-6));
+      expect(d2Row.rate, closeTo(1.0, 1e-6));
+      expect(d2Row.est, isTrue);
+      expect(d2Row.used, closeTo(3.0, 1e-6));
+      expect(d2Row.cost, closeTo(15000, 1e-4)); // 3.0 * 5000
+    });
   });
 
   group('formatModifierSummary', () {

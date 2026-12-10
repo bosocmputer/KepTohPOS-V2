@@ -65,27 +65,75 @@ class _State extends State<SetupVatRegisteredSwitch> {
 
 /// Sample bill for the live receipt preview next to the shop form.
 BillRecord buildShopPreviewBill(ShopConfig shop) {
+  AddonLineInput ad(String id, String n, String cat, int p, int q) =>
+      AddonLineInput(
+        addon: AddonItem(
+          id: id,
+          name: n,
+          category: cat,
+          price: p,
+          cost: 0,
+          stock: 10,
+        ),
+        qty: q,
+      );
+
+  final isDrink = shop.businessType == BusinessType.drinkStall;
+  final isGeneral = shop.businessType == BusinessType.generalPos;
+  if (isDrink || isGeneral) {
+    final items = isDrink
+        ? [
+            ad('ad1', 'ชาไทยเย็น (หวานน้อย)', 'เครื่องดื่ม', 4500, 2),
+            ad('ad2', 'อเมริกาโน่เย็น', 'เครื่องดื่ม', 5500, 1),
+          ]
+        : [
+            ad('ad1', 'ข้าวกะเพราหมูสับไข่ดาว', 'อาหาร', 6500, 2),
+            ad('ad2', 'น้ำเปล่า', 'เครื่องดื่ม', 1500, 2),
+          ];
+    final order = calcOrder(shop, null, 0, 0, 0, items);
+    final received = order.total <= 20000
+        ? 20000
+        : ((order.total / 10000).ceil() * 10000);
+    return BillRecord(
+      id: 'pv',
+      no: 'B261105-001',
+      date: '2026-11-05',
+      at: '2026-11-05T18:30:00',
+      tableId: '-',
+      tableName: 'ขายหน้าร้าน',
+      staffId: 'st1',
+      staffName: 'น้องมุก',
+      packageId: '',
+      lines: order.lines,
+      subtotal: order.subtotal,
+      service: order.service,
+      vat: order.vat,
+      rounding: order.rounding,
+      total: order.total,
+      heads: order.heads,
+      methodId: 'pm1',
+      methodName: 'เงินสด',
+      methodType: 'cash',
+      received: received,
+      change: received - order.total,
+      vatMode: shop.vatMode,
+      vatRate: shop.vatRate,
+    );
+  }
+
   const pkg = PackageItem(
     id: 'pk1',
     name: 'บุฟเฟต์หมูกระทะ',
     adultPrice: 19900,
     childPrice: 9900,
   );
-  AddonLineInput ad(String id, String n, int p, int q) => AddonLineInput(
-    addon: AddonItem(
-      id: id,
-      name: n,
-      category: 'เครื่องดื่ม',
-      price: p,
-      cost: 0,
-      stock: 10,
-    ),
-    qty: q,
-  );
   final order = calcOrder(shop, pkg, 3, 1, 0, [
-    ad('ad1', 'เบียร์สิงห์ ขวดใหญ่', 9000, 2),
-    ad('ad2', 'น้ำแข็งถัง', 2000, 1),
+    ad('ad1', 'เบียร์สิงห์ ขวดใหญ่', 'เครื่องดื่ม', 9000, 2),
+    ad('ad2', 'น้ำแข็งถัง', 'เครื่องดื่ม', 2000, 1),
   ]);
+  final received = order.total <= 100000
+      ? 100000
+      : ((order.total / 10000).ceil() * 10000);
   return BillRecord(
     id: 'pv',
     no: 'B261105-001',
@@ -106,8 +154,8 @@ BillRecord buildShopPreviewBill(ShopConfig shop) {
     methodId: 'pm1',
     methodName: 'เงินสด',
     methodType: 'cash',
-    received: 100000,
-    change: 100000 - order.total,
+    received: received,
+    change: received - order.total,
     vatMode: shop.vatMode,
     vatRate: shop.vatRate,
   );

@@ -80,6 +80,7 @@ class _SetupCostingPanelState extends State<SetupCostingPanel> {
         ? calDays
         : (_v.openDaysPerMonth <= 0 ? 30 : _v.openDaysPerMonth);
     final dailyFixed = widget.totalMonthlyFixedCost / openDays;
+    final isBuffet = ShopModeProfile.fromShop(_v).useBuffetPackages;
     final methodLabel = _v.costMethod == 'avg'
         ? 'เฉลี่ยถ่วงน้ำหนัก'
         : 'ราคาล่าสุด';
@@ -91,6 +92,11 @@ class _SetupCostingPanelState extends State<SetupCostingPanel> {
     final dowMap = {
       for (var i = 0; i < kDowNames.length; i++) '$i': 'วัน${kDowNames[i]}',
     };
+    final netSuffix = _v.showNetProfit ? ' · กำไรสุทธิหักค่าคงที่' : '';
+    final formulaText = isBuffet
+        ? 'กำไรขั้นต้น = ขายก่อน VAT − ทุนวัตถุดิบ − ทุนเครื่องดื่ม$netSuffix'
+        : 'กำไรขั้นต้น = ขายก่อน VAT − ต้นทุนสินค้า/วัตถุดิบ '
+              '(หรือประมาณการจากสูตร BOM วันยังไม่นับสต็อก)$netSuffix';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -124,11 +130,12 @@ class _SetupCostingPanelState extends State<SetupCostingPanel> {
                   : '${baht(widget.totalMonthlyFixedCost)} ÷ $openDays วัน '
                         '(กำหนดเอง)',
             ),
-            _st(
-              'สัดส่วนหัวเด็ก',
-              '${fmtQ(_v.childHeadWeight)} หัว',
-              'ผู้ใหญ่ 1 หัว · เด็กเล็กฟรี 0 หัว',
-            ),
+            if (isBuffet)
+              _st(
+                'สัดส่วนหัวเด็ก',
+                '${fmtQ(_v.childHeadWeight)} หัว',
+                'ผู้ใหญ่ 1 หัว · เด็กเล็กฟรี 0 หัว',
+              ),
           ],
         ),
         const SizedBox(height: AppDimensions.space3),
@@ -136,24 +143,36 @@ class _SetupCostingPanelState extends State<SetupCostingPanel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _row(
-                _dd(
-                  'วิธีคิดต้นทุนวัตถุดิบ',
-                  'มีผลต่อรายงานต้นทุนวัตถุดิบที่ใช้จริงรายวัน',
-                  _v.costMethod,
-                  kCostMethods,
-                  (s) => _v = _v.copyWith(costMethod: s),
-                ),
-                _dd(
-                  'สัดส่วนหัวเด็ก (คิดต้นทุน/หัว)',
-                  'น้ำหนักหัวเด็กเทียบกับผู้ใหญ่ 1 หัว',
-                  _v.childHeadWeight.toString(),
-                  childMap,
-                  (s) => _v = _v.copyWith(
-                    childHeadWeight: double.tryParse(s) ?? 0.5,
+              if (isBuffet)
+                _row(
+                  _dd(
+                    'วิธีคิดต้นทุนวัตถุดิบ',
+                    'มีผลต่อรายงานต้นทุนวัตถุดิบที่ใช้จริงรายวัน',
+                    _v.costMethod,
+                    kCostMethods,
+                    (s) => _v = _v.copyWith(costMethod: s),
+                  ),
+                  _dd(
+                    'สัดส่วนหัวเด็ก (คิดต้นทุน/หัว)',
+                    'น้ำหนักหัวเด็กเทียบกับผู้ใหญ่ 1 หัว',
+                    _v.childHeadWeight.toString(),
+                    childMap,
+                    (s) => _v = _v.copyWith(
+                      childHeadWeight: double.tryParse(s) ?? 0.5,
+                    ),
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppDimensions.space3),
+                  child: _dd(
+                    'วิธีคิดต้นทุนวัตถุดิบ',
+                    'มีผลต่อรายงานต้นทุนวัตถุดิบที่ใช้จริงรายวัน',
+                    _v.costMethod,
+                    kCostMethods,
+                    (s) => _v = _v.copyWith(costMethod: s),
                   ),
                 ),
-              ),
               _row(
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -218,8 +237,7 @@ class _SetupCostingPanelState extends State<SetupCostingPanel> {
                   border: Border.all(color: t.line),
                 ),
                 child: Text(
-                  'กำไรขั้นต้น = ขายก่อน VAT − ทุนวัตถุดิบ − ทุนเครื่องดื่ม'
-                  '${_v.showNetProfit ? " · กำไรสุทธิหักค่าคงที่" : ""}',
+                  formulaText,
                   style: tt.bodySmall?.copyWith(color: t.muted),
                 ),
               ),

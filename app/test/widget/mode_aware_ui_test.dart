@@ -2,9 +2,12 @@ import 'package:app/app.dart';
 import 'package:app/core/data/mock_pos_repository.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/domain/domain.dart';
+import 'package:app/features/auth/presentation/cubit/auth_cubit.dart';
+import 'package:app/features/auth/presentation/widgets/login_hero_panel.dart';
 import 'package:app/features/pos/presentation/widgets/pos_success_modal.dart';
 import 'package:app/features/sale/presentation/widgets/receipt_card.dart';
 import 'package:app/features/setup/presentation/pages/setup_page.dart';
+import 'package:app/features/setup/presentation/widgets/setup_shop_form_parts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -727,6 +730,159 @@ void main() {
         );
       }
       expect(find.textContaining('ซื้อเข้า ≠ ต้นทุน'), findsOneWidget);
+    });
+  });
+
+  group('Setup costing, shop panels & LoginHeroPanel mode awareness', () {
+    testWidgets('drink_stall SetupCostingPanel hides childHeadWeight & buffet '
+        'formula; SetupShopPanel hides payTiming/useTimer & previews drinks', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final repo = MockPosRepository.fromState(
+        _buildNonBuffetState(
+          businessType: BusinessType.drinkStall,
+          now: fixedNow,
+        ),
+        sessionStaffId: 'st1',
+      );
+      await tester.pumpWidget(_wrap(SetupPage(repo: repo)));
+      await tester.pumpAndSettle();
+
+      // Shop tab hides table/buffet-only controls and shows drink preview bill
+      expect(find.text('รูปแบบชำระเงินเริ่มต้น'), findsNothing);
+      expect(
+        find.text('แสดงตัวจับเวลาโต๊ะ (นาทีที่นั่งทาน / เตือน)'),
+        findsNothing,
+      );
+      expect(find.textContaining('บุฟเฟต์หมูกระทะ'), findsNothing);
+      expect(find.textContaining('ชาไทยเย็น'), findsOneWidget);
+
+      // Switch to Costing tab -> hides สัดส่วนหัวเด็ก
+      await tester.tap(find.byKey(const ValueKey('setup-tab-costing')));
+      await tester.pumpAndSettle();
+      expect(find.text('สัดส่วนหัวเด็ก'), findsNothing);
+      expect(find.text('สัดส่วนหัวเด็ก (คิดต้นทุน/หัว)'), findsNothing);
+      expect(find.textContaining('ทุนเครื่องดื่ม'), findsNothing);
+      expect(find.textContaining('ต้นทุนสินค้า/วัตถุดิบ'), findsOneWidget);
+
+      // buildShopPreviewBill returns mode-specific items
+      final generalBill = buildShopPreviewBill(
+        const ShopConfig(businessType: BusinessType.generalPos),
+      );
+      expect(generalBill.packageId, isEmpty);
+      expect(
+        generalBill.lines.any((l) => l.name.contains('ข้าวกะเพรา')),
+        isTrue,
+      );
+    });
+
+    testWidgets('buffet_classic keeps childHeadWeight, payTiming & useTimer', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final repo = MockPosRepository.fromState(
+        PosState(
+          startDate: dkey(fixedNow),
+          shop: const ShopConfig(name: 'ร้านบุฟเฟต์ทดสอบ'),
+          packages: const <PackageItem>[],
+          addons: const <AddonItem>[],
+          suppliers: const <SupplierItem>[],
+          ingredients: const <IngredientItem>[],
+          tables: const <DiningTable>[],
+          staff: const <StaffMember>[
+            StaffMember(id: 'st1', name: 'เจ้าของ', role: 'owner', pin: '1111'),
+          ],
+          payments: const <PaymentMethod>[
+            PaymentMethod(id: 'pm-cash', name: 'เงินสด', type: 'cash'),
+          ],
+          expenseTypes: const <ExpenseType>[],
+          fixedCosts: const <FixedCostItem>[],
+        ),
+        sessionStaffId: 'st1',
+      );
+      await tester.pumpWidget(_wrap(SetupPage(repo: repo)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('รูปแบบชำระเงินเริ่มต้น'), findsOneWidget);
+      expect(
+        find.text('แสดงตัวจับเวลาโต๊ะ (นาทีที่นั่งทาน / เตือน)'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('บุฟเฟต์หมูกระทะ'), findsWidgets);
+
+      await tester.tap(find.byKey(const ValueKey('setup-tab-costing')));
+      await tester.pumpAndSettle();
+      expect(find.text('สัดส่วนหัวเด็ก'), findsOneWidget);
+      expect(find.text('สัดส่วนหัวเด็ก (คิดต้นทุน/หัว)'), findsOneWidget);
+      expect(find.textContaining('ทุนเครื่องดื่ม'), findsOneWidget);
+    });
+
+    testWidgets('LoginHeroPanel shows product cost metrics when non-buffet', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(800, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      const summaryDay = LedgerDaySummary(
+        date: '2026-11-26',
+        closed: true,
+        isToday: false,
+        bills: 3,
+        a: 0,
+        c: 0,
+        f: 0,
+        heads: 0,
+        headsW: 0,
+        gross: 15000,
+        net: 15000,
+        buffetNet: 0,
+        addonNet: 15000,
+        addonCost: 4500,
+        purchases: 0,
+        expenses: 0,
+        fixed: 0,
+        ingCost: 0,
+        profit: 10500,
+        netProfit: 10500,
+        costPerHead: null,
+        foodPct: null,
+        estItems: 0,
+        rows: <IngredientDayRow>[],
+      );
+
+      await tester.pumpWidget(
+        _wrap(
+          const LoginHeroPanel(
+            compact: true,
+            state: AuthState(
+              staff: <StaffMember>[
+                StaffMember(
+                  id: 'st1',
+                  name: 'เจ้าของ',
+                  role: 'owner',
+                  pin: '1111',
+                ),
+              ],
+              selectedStaffId: 'st1',
+              isDemoData: false,
+              lastClosedDay: summaryDay,
+              heroProfitValue: 10500,
+              useBuffetPackages: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('ต้นทุนสินค้า'), findsOneWidget);
+      expect(find.text('ต้นทุนต่อยอดขาย'), findsOneWidget);
+      expect(find.text('30.0%'), findsOneWidget);
+      expect(find.text('Food cost'), findsNothing);
     });
   });
 }

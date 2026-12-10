@@ -20,6 +20,7 @@ class AuthState extends Equatable {
     this.lastClosedDay,
     this.heroProfitValue = 0,
     this.showNetProfit = true,
+    this.useBuffetPackages = true,
   });
 
   final List<StaffMember> staff;
@@ -35,6 +36,7 @@ class AuthState extends Equatable {
   final LedgerDaySummary? lastClosedDay;
   final double heroProfitValue;
   final bool showNetProfit;
+  final bool useBuffetPackages;
 
   /// Whether sample wording and demo PIN hints may be shown.
   final bool isDemoData;
@@ -60,6 +62,7 @@ class AuthState extends Equatable {
     LedgerDaySummary? Function()? lastClosedDay,
     double? heroProfitValue,
     bool? showNetProfit,
+    bool? useBuffetPackages,
   }) => AuthState(
     staff: staff ?? this.staff,
     selectedStaffId: selectedStaffId ?? this.selectedStaffId,
@@ -72,6 +75,7 @@ class AuthState extends Equatable {
     lastClosedDay: lastClosedDay != null ? lastClosedDay() : this.lastClosedDay,
     heroProfitValue: heroProfitValue ?? this.heroProfitValue,
     showNetProfit: showNetProfit ?? this.showNetProfit,
+    useBuffetPackages: useBuffetPackages ?? this.useBuffetPackages,
     isDemoData: isDemoData,
   );
 
@@ -88,6 +92,7 @@ class AuthState extends Equatable {
     lastClosedDay?.date,
     heroProfitValue,
     showNetProfit,
+    useBuffetPackages,
   ];
 }
 
@@ -155,6 +160,7 @@ class AuthCubit extends Cubit<AuthState> {
       lastClosedDay: lastClosed,
       heroProfitValue: heroVal,
       showNetProfit: showNet,
+      useBuffetPackages: ShopModeProfile.fromShop(s.shop).useBuffetPackages,
     );
   }
 
