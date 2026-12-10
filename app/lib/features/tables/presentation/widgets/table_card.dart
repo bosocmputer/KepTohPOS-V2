@@ -47,9 +47,13 @@ class _TableCardState extends State<TableCard> {
       widget.table,
       widget.openTable,
     );
+    final isBuffet = ShopModeProfile.fromShop(posState.shop).useBuffetPackages;
     final pkg = posState.packages
         .where((p) => p.id == o?.packageId)
         .firstOrNull;
+    final itemCount = o == null
+        ? 0
+        : tableTotals(o).ad.values.fold<int>(0, (sum, v) => sum + v);
     final tm = o == null ? null : tableTimer(posState, o, now: widget.now);
     final due = o == null ? 0.0 : tableDue(posState, o);
     final isLate = (tm?.late ?? false) || (o != null && _liveOvertime);
@@ -110,7 +114,9 @@ class _TableCardState extends State<TableCard> {
                     const Pill(label: 'ว่าง')
                   else
                     Pill(
-                      label: '${o.heads.a + o.heads.c + o.heads.f} คน',
+                      label: isBuffet
+                          ? '${o.heads.a + o.heads.c + o.heads.f} คน'
+                          : (itemCount > 0 ? '$itemCount รายการ' : 'มีลูกค้า'),
                       tone: headTone,
                     ),
                 ],
@@ -143,7 +149,7 @@ class _TableCardState extends State<TableCard> {
               ] else ...[
                 Text(
                   [
-                    if ((pkg?.name ?? '').isNotEmpty) pkg!.name,
+                    if (isBuffet && (pkg?.name ?? '').isNotEmpty) pkg!.name,
                     if (o.timing == 'after') 'กินก่อนจ่าย' else 'จ่ายก่อนกิน',
                   ].join(' · '),
                   maxLines: 1,
@@ -241,9 +247,17 @@ class TableChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (t, tt, o) = (context.tokens, Theme.of(context).textTheme, openTable);
+    final isBuffet = ShopModeProfile.fromShop(posState.shop).useBuffetPackages;
     final due = o != null ? tableDue(posState, o) : 0.0;
     final tm = o != null ? tableTimer(posState, o, now: now) : null;
-    final sub = o != null ? '${o.heads.a + o.heads.c + o.heads.f} คน' : 'ใหม่';
+    final itemCount = o == null
+        ? 0
+        : tableTotals(o).ad.values.fold<int>(0, (sum, v) => sum + v);
+    final sub = o == null
+        ? 'ใหม่'
+        : isBuffet
+        ? '${o.heads.a + o.heads.c + o.heads.f} คน'
+        : (itemCount > 0 ? '$itemCount รายการ' : 'เปิดอยู่');
     final borderColor = active
         ? t.primary
         : ((tm?.late ?? false) ? t.danger : (due > 0 ? t.primary : t.line));

@@ -53,7 +53,7 @@ openTablesFrom({
 
     tables[tableId] = OpenTableState(
       openedAt: s['opened_at'] as String,
-      packageId: s['package_id'] as String,
+      packageId: (s['package_id'] as String?) ?? '',
       sessionId: id,
       timing: s['timing'] as String,
       notes: s['notes'] as String,

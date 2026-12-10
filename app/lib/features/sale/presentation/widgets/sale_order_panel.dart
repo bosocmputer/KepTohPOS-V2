@@ -65,23 +65,38 @@ class _SaleOrderPanelState extends State<SaleOrderPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SalePeopleSection(
-            openTable: o,
-            pkg: state.activePackage,
-            a: state.a,
-            c: state.c,
-            f: state.f,
-            expanded: _expandAddPeople,
-            onToggleExpand: (v) => setState(() => _expandAddPeople = v),
-            onHeadsChanged: ({a, c, f}) =>
-                bloc.add(SaleHeadsChanged(a: a, c: c, f: f)),
-          ),
+          if (state.isBuffet)
+            SalePeopleSection(
+              openTable: o,
+              pkg: state.activePackage,
+              a: state.a,
+              c: state.c,
+              f: state.f,
+              expanded: _expandAddPeople,
+              onToggleExpand: (v) => setState(() => _expandAddPeople = v),
+              onHeadsChanged: ({a, c, f}) =>
+                  bloc.add(SaleHeadsChanged(a: a, c: c, f: f)),
+            ),
+          if (!state.isBuffet && cartAddons.isEmpty && sentRows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppDimensions.space4,
+              ),
+              child: Text(
+                'แตะเมนูด้านซ้ายเพื่อเพิ่มลงออเดอร์โต๊ะ',
+                textAlign: TextAlign.center,
+                style: tt.bodySmall?.copyWith(color: t.muted),
+              ),
+            ),
           if (cartAddons.isNotEmpty) ...[
-            Divider(color: t.line, height: AppDimensions.space6),
+            if (state.isBuffet)
+              Divider(color: t.line, height: AppDimensions.space6),
             Text(
               timing == 'after'
                   ? 'รายการใหม่ (ยังไม่ส่ง)'
-                  : 'ขายเสริม · เครื่องดื่ม',
+                  : (state.isBuffet
+                        ? 'ขายเสริม · เครื่องดื่ม'
+                        : 'รายการอาหาร / สินค้า'),
               style: tt.titleMedium?.copyWith(color: t.ink),
             ),
             const SizedBox(height: AppDimensions.space1_5),

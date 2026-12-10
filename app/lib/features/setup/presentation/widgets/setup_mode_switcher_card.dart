@@ -72,21 +72,25 @@ class SetupModeSwitcherCard extends StatefulWidget {
 
 class _SetupModeSwitcherCardState extends State<SetupModeSwitcherCard> {
   late BusinessType _selected = widget.posState.shop.businessType;
+  late bool _useTables = widget.posState.shop.generalPosUseTables;
 
   @override
   void didUpdateWidget(covariant SetupModeSwitcherCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     final oldShop = oldWidget.posState.shop;
     final newShop = widget.posState.shop;
-    if (oldShop.businessType != newShop.businessType) {
+    if (oldShop.businessType != newShop.businessType ||
+        oldShop.generalPosUseTables != newShop.generalPosUseTables) {
       _selected = newShop.businessType;
+      _useTables = newShop.generalPosUseTables;
     }
   }
 
   bool get _hasChanges {
     final shop = widget.posState.shop;
     if (_selected != shop.businessType) return true;
-    if (_selected == BusinessType.generalPos && shop.generalPosUseTables) {
+    if (_selected == BusinessType.generalPos &&
+        _useTables != shop.generalPosUseTables) {
       return true;
     }
     return false;
@@ -160,8 +164,11 @@ class _SetupModeSwitcherCardState extends State<SetupModeSwitcherCard> {
                 icon: 'check',
                 loading: widget.isSaving,
                 disabled: isLocked || widget.isSaving || !_hasChanges,
-                onPressed: () =>
-                    widget.onRequestSwitchMode(_selected, useTables: false),
+                onPressed: () => widget.onRequestSwitchMode(
+                  _selected,
+                  useTables:
+                      _selected == BusinessType.generalPos && _useTables,
+                ),
               ),
             ],
           ),
@@ -282,23 +289,31 @@ class _SetupModeSwitcherCardState extends State<SetupModeSwitcherCard> {
           if (_selected == BusinessType.generalPos) ...[
             const SizedBox(height: AppDimensions.space3),
             Container(
-              key: const ValueKey('setup-general-tables-info-note'),
               padding: const EdgeInsets.all(AppDimensions.space3),
               decoration: BoxDecoration(
                 color: t.surface2,
-                borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
+                borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
                 border: Border.all(color: t.line),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  AppIcon('alert', size: AppDimensions.iconSm, color: t.muted),
-                  const SizedBox(width: AppDimensions.space2),
-                  Expanded(
-                    child: Text(
-                      'โหมดผังโต๊ะสำหรับร้านอาหารตามสั่งจะเปิดให้ใช้งานเมื่อรองรับโต๊ะไม่ผูกแพ็กเกจบุฟเฟต์ (ขณะนี้ขายผ่านหน้าขายด่วน /pos)',
-                      style: tt.bodySmall?.copyWith(color: t.muted),
-                    ),
+                  AppSwitch(
+                    key: const ValueKey('setup-general-use-tables-switch'),
+                    value: _useTables,
+                    label:
+                        'เปิดใช้งานผังโต๊ะสำหรับร้านนั่งทาน '
+                        '(ไม่ต้องผูกแพ็กเกจบุฟเฟต์)',
+                    onChanged: isLocked || widget.isSaving
+                        ? null
+                        : (v) => setState(() => _useTables = v),
+                  ),
+                  const SizedBox(height: AppDimensions.space1_5),
+                  Text(
+                    'เมื่อเปิดจะแสดงเมนู โต๊ะ และหน้าสั่งอาหารรายโต๊ะ '
+                    'ควบคู่กับหน้าขายด่วน (/pos) — '
+                    'หากปิดจะใช้เฉพาะหน้าขายด่วนที่เคาน์เตอร์',
+                    style: tt.bodySmall?.copyWith(color: t.muted),
                   ),
                 ],
               ),
@@ -515,9 +530,15 @@ class _SetupTemplateImportCardState extends State<SetupTemplateImportCard> {
       _templateType == BusinessType.buffetClassic ||
       _templateType == BusinessType.buffetQr;
 
+  bool get _supportsTables =>
+      _isBuffet ||
+      (_templateType == BusinessType.generalPos &&
+          widget.posState.shop.generalPosUseTables);
+
   bool get _hasAnySelected =>
       _includeAddons ||
-      (_isBuffet && (_includePackages || _includeTables)) ||
+      (_isBuffet && _includePackages) ||
+      (_supportsTables && _includeTables) ||
       (_templateType == BusinessType.buffetQr && _includeQrMenu);
 
   void _selectTemplate(BusinessType type) {
@@ -538,7 +559,7 @@ class _SetupTemplateImportCardState extends State<SetupTemplateImportCard> {
         businessType: _templateType,
         includeAddons: _includeAddons,
         includePackages: _isBuffet && _includePackages,
-        includeTables: _isBuffet && _includeTables,
+        includeTables: _supportsTables && _includeTables,
         includeQrMenu: _templateType == BusinessType.buffetQr && _includeQrMenu,
       );
       if (mounted && res != null) {
@@ -701,7 +722,7 @@ class _SetupTemplateImportCardState extends State<SetupTemplateImportCard> {
                     onChanged: (v) => setState(() => _includeQrMenu = v),
                     label: 'เมนูสั่งผ่าน QR (12 รายการ)',
                   ),
-                if (_isBuffet)
+                if (_supportsTables)
                   _sectionCheckbox(
                     context,
                     checkboxKey: const ValueKey(

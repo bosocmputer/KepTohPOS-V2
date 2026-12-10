@@ -43,12 +43,13 @@ SlipCanvas _bill(
       ..txt(tid.isNotEmpty ? 'เลขประจำตัวผู้เสียภาษี: $tid ($br)' : '');
   }
   final svc = 'ค่าบริการ (${fmtQ(s.servicePct)}%)';
+  final isBuffet = ShopModeProfile.fromShop(s).useBuffetPackages;
   final isCounterSale =
       b.heads.a + b.heads.c + b.heads.f == 0 && b.tableId == '-';
   c
     ..row('เลขที่ ${b.no}', isCounterSale ? b.tableName : 'โต๊ะ ${b.tableName}')
     ..row('${thDate(d)} · ${thTime(b.at)} น.', 'แคชเชียร์: ${b.staffName}', 19);
-  if (!isCounterSale) {
+  if (isBuffet && !isCounterSale) {
     c.meta((s, b.heads, b.eatUntil, b.timeLimitMin, 'ลูกค้า', ''));
   }
   c
@@ -146,12 +147,14 @@ Future<Uint8List> renderTableSummaryEscPos({
         'ลูกค้าสุทธิ',
         late,
       );
+      final isBuffet = ShopModeProfile.fromShop(shop).useBuffetPackages;
       final c = SlipCanvas(paperWidth)
         ..header(shop, lg)
         ..div()
         ..txt('ใบสรุปยอดโต๊ะ (ไม่ใช่ใบกำกับภาษี)', 23, 3)
-        ..row('โต๊ะ ${s.tableName}', 'เปิดโต๊ะ ${thTime(s.openedAt)} น.')
-        ..meta(m)
+        ..row('โต๊ะ ${s.tableName}', 'เปิดโต๊ะ ${thTime(s.openedAt)} น.');
+      if (isBuffet) c.meta(m);
+      c
         ..div()
         ..txt('รายการบิลย่อย (${s.bills.length} บิล$vs)', 19, 1);
       for (final b in s.bills) {

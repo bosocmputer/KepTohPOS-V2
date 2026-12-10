@@ -17,6 +17,7 @@ class TableSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final tt = Theme.of(context).textTheme;
+    final isBuffet = ShopModeProfile.fromShop(shop).useBuffetPackages;
     final h = summary.heads;
     final isLate = summary.timer.late;
     final limTxt = formatTimeLimitLabel(summary.timeLimitMin);
@@ -79,14 +80,15 @@ class TableSummaryCard extends StatelessWidget {
             'โต๊ะ ${summary.tableName}',
             'เปิดโต๊ะ ${thTime(summary.openedAt)} น.',
           ),
-          Text(
-            key: const ValueKey('table-summary-heads'),
-            'ลูกค้าสุทธิ: ผู้ใหญ่ ${h.a}'
-            '${h.c > 0 ? " · เด็ก ${h.c}" : ""}'
-            '${h.f > 0 ? " · ฟรี ${h.f}" : ""}',
-            style: tt.labelSmall?.copyWith(color: t.muted),
-          ),
-          if (shop.useTimer) ...[
+          if (isBuffet)
+            Text(
+              key: const ValueKey('table-summary-heads'),
+              'ลูกค้าสุทธิ: ผู้ใหญ่ ${h.a}'
+              '${h.c > 0 ? " · เด็ก ${h.c}" : ""}'
+              '${h.f > 0 ? " · ฟรี ${h.f}" : ""}',
+              style: tt.labelSmall?.copyWith(color: t.muted),
+            ),
+          if (isBuffet && shop.useTimer) ...[
             const SizedBox(height: AppDimensions.space1),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,

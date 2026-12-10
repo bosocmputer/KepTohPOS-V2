@@ -36,24 +36,27 @@ class SaleState extends Equatable {
     String? settledBillId,
     String toastMessage = '',
   }) {
+    final isBuffet = ShopModeProfile.fromShop(s.shop).useBuffetPackages;
     final o = s.openTables[tableId];
     final firstPkg = s.packages.where((p) => p.active).firstOrNull;
-    final firstAddonCat =
-        s.addons.where((x) => x.active).firstOrNull?.category ?? 'เครื่องดื่ม';
+    final firstAddon = s.addons.where((x) => x.active).firstOrNull;
+    final firstAddonCat = firstAddon != null && firstAddon.category.isNotEmpty
+        ? firstAddon.category
+        : 'เครื่องดื่ม';
     final firstPayId =
         s.payments.where((p) => p.active).firstOrNull?.id ?? 'pm1';
     final firstBankId = s.shop.activeBankAccounts.firstOrNull?.id ?? '';
     return SaleState(
       posState: s,
       tableId: tableId,
-      pkgId: o?.packageId ?? (firstPkg?.id ?? ''),
+      pkgId: !isBuffet ? '' : (o?.packageId ?? (firstPkg?.id ?? '')),
       timing: o?.timing ?? s.shop.payTiming,
-      a: o != null ? 0 : 2,
+      a: (isBuffet && o == null) ? 2 : 0,
       c: 0,
       f: 0,
       ad: const <String, int>{},
       notes: '',
-      selectedCategory: o != null ? firstAddonCat : 'แพ็กเกจ',
+      selectedCategory: (!isBuffet || o != null) ? firstAddonCat : 'แพ็กเกจ',
       payMethodId: firstPayId,
       bankAccountId: firstBankId,
       settledBillId: settledBillId,
@@ -81,6 +84,9 @@ class SaleState extends Equatable {
   final String? settledBillId;
   final String toastMessage;
   final DateTime? now;
+
+  bool get isBuffet =>
+      ShopModeProfile.fromShop(posState.shop).useBuffetPackages;
 
   DiningTable? get table =>
       posState.tables.where((t) => t.id == tableId).firstOrNull;
@@ -111,6 +117,7 @@ class SaleState extends Equatable {
       buildTablePosSlip(posState, tableId, now: now);
 
   PackageItem? get activePackage {
+    if (!isBuffet) return null;
     final targetId = openTable?.packageId ?? pkgId;
     return posState.packages.where((p) => p.id == targetId).firstOrNull ??
         activePackages.firstOrNull;
@@ -122,7 +129,7 @@ class SaleState extends Equatable {
   bool get roundsDown => effectiveRounding == 'down';
 
   List<String> get categories {
-    final cats = <String>[if (openTable == null) 'แพ็กเกจ'];
+    final cats = <String>[if (isBuffet && openTable == null) 'แพ็กเกจ'];
     for (final x in activeAddons) {
       final cat = x.category.isNotEmpty ? x.category : 'เครื่องดื่ม';
       if (!cats.contains(cat)) cats.add(cat);
@@ -182,15 +189,17 @@ class SaleState extends Equatable {
 
   bool get hasCart => !totalsEmpty(cartTotals);
 
-  bool get canSend =>
-      activePackage != null &&
-      hasCart &&
-      (openTable != null || (a + c + f) > 0);
+  bool get canSend => isBuffet
+      ? (activePackage != null &&
+            hasCart &&
+            (openTable != null || (a + c + f) > 0))
+      : hasCart;
 
-  bool get canPay =>
-      activePackage != null &&
-      payOrder.total > 0 &&
-      (openTable != null || (a + c + f) > 0);
+  bool get canPay => isBuffet
+      ? (activePackage != null &&
+            payOrder.total > 0 &&
+            (openTable != null || (a + c + f) > 0))
+      : payOrder.total > 0;
 
   int get cashReceivedAmount => parseBaht(cashReceived);
 

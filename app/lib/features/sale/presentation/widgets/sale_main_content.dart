@@ -226,9 +226,11 @@ class SaleMainContent extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppDimensions.r),
               border: Border.all(color: t.line),
             ),
-            child: const Empty(
+            child: Empty(
               title: 'ยังไม่มีรายการขาย',
-              text: 'เพิ่มแพ็กเกจหรือสินค้าขายเสริมที่ ตั้งค่า',
+              text: state.isBuffet
+                  ? 'เพิ่มแพ็กเกจหรือสินค้าขายเสริมที่ ตั้งค่า'
+                  : 'เพิ่มเมนูหรือสินค้าที่ ตั้งค่า',
             ),
           )
         else ...[
@@ -269,6 +271,7 @@ class _OccupiedTableBanner extends StatelessWidget {
     final o = openTable;
     final due = state.due;
     final totalHeads = o.heads.a + o.heads.c + o.heads.f;
+    final sentItemCount = state.sentRows.fold<int>(0, (s, l) => s + l.qty);
     final isPaidBefore =
         state.effectiveTiming == 'before' && o.billIds.isNotEmpty;
     final pkgName = state.activePackage?.name ?? '';
@@ -287,11 +290,20 @@ class _OccupiedTableBanner extends StatelessWidget {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('$totalHeads คน', style: tt.titleMedium),
-              Text(
-                'ผู้ใหญ่ ${o.heads.a} · เด็ก ${o.heads.c} · ฟรี ${o.heads.f}',
-                style: tt.bodySmall?.copyWith(color: t.muted),
-              ),
+              if (state.isBuffet) ...[
+                Text('$totalHeads คน', style: tt.titleMedium),
+                Text(
+                  'ผู้ใหญ่ ${o.heads.a} · เด็ก ${o.heads.c} · ฟรี ${o.heads.f}',
+                  style: tt.bodySmall?.copyWith(color: t.muted),
+                ),
+              ] else ...[
+                Text(
+                  sentItemCount > 0
+                      ? '$sentItemCount รายการที่สั่ง'
+                      : 'มีลูกค้ากำลังทาน',
+                  style: tt.titleMedium,
+                ),
+              ],
               TableLiveTimer(
                 posState: state.posState,
                 tableId: state.tableId,
@@ -333,8 +345,12 @@ class _OccupiedTableBanner extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'ชำระบุฟเฟต์แล้ว ($pkgName) · '
-                    'สั่งเครื่องดื่ม/เพิ่มคนได้ หรือกดเก็บโต๊ะเมื่อรับกลุ่มใหม่',
+                    state.isBuffet
+                        ? 'ชำระบุฟเฟต์แล้ว ($pkgName) · '
+                              'สั่งเครื่องดื่ม/เพิ่มคนได้ '
+                              'หรือกดเก็บโต๊ะเมื่อรับกลุ่มใหม่'
+                        : 'ชำระเงินแล้ว · สั่งเพิ่มได้ '
+                              'หรือกดเก็บโต๊ะเมื่อรับกลุ่มใหม่',
                     style: tt.bodySmall?.copyWith(color: t.muted),
                   ),
                 ),

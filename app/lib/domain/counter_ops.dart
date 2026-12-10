@@ -608,6 +608,20 @@ Map<String, int> seedBusinessTemplateInState(
         );
       }
     case BusinessType.generalPos:
+      if (includeTables && s.shop.generalPosUseTables) {
+        for (var i = 1; i <= 8; i++) {
+          final numStr = i.toString().padLeft(2, '0');
+          addTable(
+            DiningTable(
+              id: 'tpl-t$i',
+              name: 'T$numStr',
+              seats: 4,
+              zone: 'โซนหลัก',
+              isSample: asSample,
+            ),
+          );
+        }
+      }
       if (includeAddons) {
         addAddon(
           AddonItem(

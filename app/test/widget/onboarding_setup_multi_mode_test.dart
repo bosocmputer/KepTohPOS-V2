@@ -738,8 +738,8 @@ void main() {
     });
 
     testWidgets(
-      'general_pos hides table-map switch, shows info note, and saves '
-      'generalPosUseTables=false',
+      'general_pos shows table-map switch and saves generalPosUseTables on '
+      'toggle ON and OFF',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(1280, 800));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -753,19 +753,31 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(
-          find.byKey(const ValueKey('setup-general-use-tables-switch')),
-          findsNothing,
+        final sw = find.byKey(
+          const ValueKey('setup-general-use-tables-switch'),
         );
+        expect(sw, findsOneWidget);
         expect(
           find.byKey(const ValueKey('setup-general-tables-info-note')),
-          findsOneWidget,
-        );
-        expect(
-          find.textContaining('โหมดผังโต๊ะสำหรับร้านอาหารตามสั่ง'),
-          findsOneWidget,
+          findsNothing,
         );
 
+        await tester.tap(sw);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('setup-mode-apply-btn')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('setup-mode-confirm-yes-btn')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(repo.state.shop.businessType, BusinessType.generalPos);
+        expect(repo.state.shop.generalPosUseTables, isTrue);
+
+        // Toggle back OFF and verify apply button sets false
+        await tester.tap(sw);
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('setup-mode-apply-btn')));
         await tester.pumpAndSettle();
         await tester.tap(

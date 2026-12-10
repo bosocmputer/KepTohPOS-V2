@@ -53,7 +53,7 @@ mixin SupabasePosSaleCommands on SupabasePosBase, SupabasePosOffline
         'p_round_id': id,
         'p_session_id': sid,
         'p_table_id': table.id,
-        'p_package_id': packageId,
+        'p_package_id': packageId.isEmpty ? null : packageId,
         'p_timing': timing,
         'p_heads_a': cart.a,
         'p_heads_c': cart.c,
@@ -115,13 +115,16 @@ mixin SupabasePosSaleCommands on SupabasePosBase, SupabasePosOffline
     String? rounding,
     DateTime? now,
   }) async {
+    final useBuffet = ShopModeProfile.fromShop(posState.shop).useBuffetPackages;
     final open = posState.openTables[table.id];
     final effectivePackage = open?.packageId ?? packageId;
     final effectiveTiming = open?.timing ?? timing;
-    final pkg = posState.packages
-        .where((p) => p.id == effectivePackage)
-        .firstOrNull;
-    if (pkg == null) {
+    final pkg = effectivePackage.isEmpty
+        ? null
+        : posState.packages
+              .where((p) => p.id == effectivePackage)
+              .firstOrNull;
+    if (useBuffet && pkg == null) {
       throw const PosCommandException('ไม่พบแพ็กเกจของโต๊ะนี้');
     }
     final totals = effectiveTiming == 'after' && open != null
@@ -142,7 +145,7 @@ mixin SupabasePosSaleCommands on SupabasePosBase, SupabasePosOffline
         'p_bill_id': billId,
         'p_session_id': sid,
         'p_table_id': table.id,
-        'p_package_id': effectivePackage,
+        'p_package_id': effectivePackage.isEmpty ? null : effectivePackage,
         'p_timing': effectiveTiming,
         'p_heads_a': cart.a,
         'p_heads_c': cart.c,

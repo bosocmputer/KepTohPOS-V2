@@ -125,7 +125,10 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
     final addon = state.posState.addons
         .where((x) => x.id == addonId)
         .firstOrNull;
-    final clamped = math.min(math.max(0, rawQty), addon?.stock ?? rawQty);
+    final positive = math.max(0, rawQty);
+    final clamped = addon != null && addon.stockMode == 'tracked'
+        ? math.max(0, math.min(positive, addon.stock))
+        : positive;
     final nextAd = Map<String, int>.from(state.ad);
     if (clamped > 0) {
       nextAd[addonId] = clamped;
@@ -154,13 +157,15 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
   ) async {
     final tb = state.table;
     final pkg = state.activePackage;
-    if (tb == null || pkg == null || !state.canSend) return;
+    if (tb == null || (state.isBuffet && pkg == null) || !state.canSend) {
+      return;
+    }
     final nextPos = await _repository.sendOrderRound(
       table: tb,
       cart: state.cartTotals,
       staff: event.staff,
       timing: state.effectiveTiming,
-      packageId: pkg.id,
+      packageId: pkg?.id ?? '',
       notes: state.notes,
       now: event.now ?? _fixedNow,
     );
@@ -233,7 +238,9 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
     final tb = state.table;
     final pkg = state.activePackage;
     final method = state.activePaymentMethod;
-    if (tb == null || pkg == null || method == null) return;
+    if (tb == null || (state.isBuffet && pkg == null) || method == null) {
+      return;
+    }
     if (!state.canConfirmPayment) {
       emit(
         state.copyWith(
@@ -254,7 +261,7 @@ class SaleBloc extends Bloc<SaleEvent, SaleState> {
       cart: state.cartTotals,
       staff: event.staff,
       timing: state.effectiveTiming,
-      packageId: pkg.id,
+      packageId: pkg?.id ?? '',
       method: method,
       received: recv,
       billId: billId,

@@ -112,8 +112,9 @@ class _TablesPageState extends State<TablesPage> {
         final slip = _slipTableId != null
             ? cubit.tablePosSlip(_slipTableId!)
             : null;
-        final useQrSelfOrder = ShopModeProfile.fromShop(state.posState.shop)
-            .useQrSelfOrder;
+        final profile = ShopModeProfile.fromShop(state.posState.shop);
+        final isBuffet = profile.useBuffetPackages;
+        final useQrSelfOrder = profile.useQrSelfOrder;
         final slipSessionId = _slipTableId != null
             ? cubit.sessionIdForTable(_slipTableId!)
             : null;
@@ -170,15 +171,25 @@ class _TablesPageState extends State<TablesPage> {
                         value: '${state.freeCount} / ${state.totalTables}',
                       ),
                       Stat(
-                        label: 'ลูกค้าในร้านตอนนี้',
-                        value: '${state.inStoreHeads} คน',
+                        label: isBuffet
+                            ? 'ลูกค้าในร้านตอนนี้'
+                            : 'โต๊ะที่เปิดอยู่',
+                        value: isBuffet
+                            ? '${state.inStoreHeads} คน'
+                            : '${state.totalTables - state.freeCount} โต๊ะ',
+                        sub: isBuffet
+                            ? null
+                            : (state.owingTablesCount > 0
+                                  ? 'รอเช็กบิล ${state.owingTablesCount} โต๊ะ'
+                                  : 'ทุกรายการเรียบร้อย'),
                       ),
                       Stat(
                         label: 'ยอดขายวันนี้',
                         value: baht(state.todaySalesTotal),
-                        sub:
-                            '${state.todayBillsCount} บิล · '
-                            '${state.todayPaidHeads} หัว',
+                        sub: isBuffet
+                            ? '${state.todayBillsCount} บิล · '
+                                  '${state.todayPaidHeads} หัว'
+                            : '${state.todayBillsCount} บิล',
                       ),
                       if (state.owingTablesCount > 0)
                         Stat(
